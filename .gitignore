@@ -1,0 +1,20 @@
+# Dependencies: npm ci rebuilds them from package-lock.json
+node_modules/
+
+# Build and test output: CI builds it, the artifact bucket stores releases
+dist/
+coverage/
+
+# Terraform: downloaded providers, state and saved plans.
+# State and plans can hold secrets, and state belongs in the state bucket.
+# The lock file .terraform.lock.hcl is NOT ignored: it must be committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# Local environment files can hold secrets
+.env*
+
+# Claude Code's personal permission settings for this laptop
+.claude/settings.local.json

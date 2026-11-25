@@ -1,0 +1,234 @@
+# Tutor notes
+
+Preparation for the tutor (Claude), written on 2026-11-24, before session 1.
+
+**Learner:** you may read this file. But it names mistakes we want you to meet yourself, because errors you have seen are remembered better. The best time to read a stage's section is after that stage is done.
+
+**Tutor:** read the current stage's section before you teach it. In a "You" stage, do not mention a pitfall from here before the learner has hit it or asked for a hint. Versions and prices are in `RESEARCH.md`. Check them again before you use them.
+
+## Learner context
+
+- Windows 10, Windows PowerShell 5.1, Git Bash, VS Code, winget.
+- Missing on 2026-11-24: AWS CLI, Terraform, GitHub CLI. See `SETUP.md`.
+- Git: default branch `master`, no name or email set, `core.autocrlf=true`.
+- AWS: an existing account on the free plan (learner, 2026-11-25). AWS Organizations and IAM Identity Center are not available on it. Budget: a couple of dollars a month. The learner wants to finish in about a month (`DECISIONS.md` D-002).
+- Update 2026-11-25 (session 1): the free plan ends on **2026-11-30**, so "about a month" no longer holds. The learner aims to finish by 2026-11-29, working 5 hours a day at the weekend. The open decision is in `PROGRESS.md`.
+- Credits on 2026-11-25: $67.09 estimated remaining. About $39 used in November so far (finalized $53.52, estimated $92.91). The learner earned the Explore AWS credits for a budget (2026-08-20), an EC2 instance (2026-08-21) and an RDS or Aurora database (2026-08-23).
+  - The learner says an EC2 instance and Redshift are running (2026-11-25). The credit list says RDS or Aurora. The bill by service will show which.
+  - In stage 0, first find the November cost by service.
+  - A budget probably exists already. Look at it before creating a new one. If it includes credits, it saw about $0 and never warned. Let the learner discover that.
+- The learner is in India. Region (D-003): S3 in Mumbai (`ap-south-1`); CloudFront's helpers and the log bucket in us-east-1. See the Region thread below.
+- Terraform is new to the learner (2026-11-25). Give basic definitions of Terraform terms as they come up, even at fast pace (D-004).
+- The learner plans to teach this project later to someone else: an aspiring DevOps engineer with basic knowledge of most DevOps tools. Write `DECISIONS.md` and `GLOSSARY.md` so they work as teaching material. At the end of each stage, offer a short "teach it back" exercise.
+- The project folder sits under `InterviewPreparation`. In session 1, ask whether this is interview practice. If yes, offer a short exercise at the end of each stage: explain the stage in 60 seconds, as in an interview. It fits the course goal: explain and rebuild every part without the tutor.
+
+## Session 1 plan
+
+Follow `prompt.md` "How to start". Prepared material for each step:
+
+1. **Before you speak:** run the read-only tool check from `SETUP.md` again. The learner may have installed tools since.
+2. **What we build, in a few lines:** a small React site and a production pipeline around it. Stages 0–3: account safety, the app, CI, CI made required. 4–8: Terraform, the site on S3 and CloudFront, an optional domain, keyless GitHub-to-AWS login, Terraform in the pipeline. 9–10: build once, deploy many times. 11–13: logs, alarms and WAF, incident drills, upkeep and teardown.
+3. **Questions, one at a time:**
+   - Pace: full or fast. Record it in `PROGRESS.md` and `DECISIONS.md`.
+   - Accounts: AWS is known: an existing account on the free plan. Ask the learner to read the credit balance and the plan's end date (Billing and Cost Management → Home). The course needs a few weeks. Then ask about GitHub.
+   - Tools: show the `SETUP.md` table. The learner runs the installs. Then check the versions together.
+   - Domain and WAF: answered on 2026-11-25 (`DECISIONS.md` D-002): WAF for real for a day or two on `dev`; the domain is decided at stage 6. Confirm it.
+   - Region: decided on 2026-11-25 (`DECISIONS.md` D-003): S3 in Mumbai. Just confirm it.
+   - Interview practice (optional, see above).
+4. **Git and GitHub walkthrough.** The learner types every command.
+   - Terminal: recommend Git Bash in VS Code, because CI uses bash. Record the choice.
+   - `git config --global init.defaultBranch main`. Then name and email. Suggest the GitHub noreply email, because the repo is public.
+   - `git init`.
+   - Tutor writes `.gitattributes` (`* text=auto eol=lf`). Explain `core.autocrlf=true`, and why LF everywhere keeps the laptop and CI the same.
+   - Tutor writes a short `.gitignore` and explains each line. It covers `node_modules/`, `dist/`, `coverage/`, `.terraform/`, `*.tfstate`, `*.tfstate.*`, `*.tfplan` and `.env*`. Say why state and plan files never go into Git: they can hold secrets, and state belongs in the state bucket.
+   - Before the first commit, ask which course files go into the public repo. `TUTOR-NOTES.md`, `PROGRESS.md` and `DECISIONS.md` mention the learner's budget, credits and country. `INCIDENTS.md` holds the drill answers. Options: commit them all, as an honest learning log, or list some in `.gitignore`. The learner decides.
+   - First commit.
+   - `gh auth login`, then `gh repo create <name> --public --source . --push`. Or create it on the web page, then `git remote add` and `git push`. Explain why the repo is public (`COURSE.md` ground rules).
+5. **`PROGRESS.md`** already exists. Fill in the pace and the session line.
+6. **Start stage 0** (plan below). It may run into session 2. Stop at a clean point and record where.
+
+## Diagram map
+
+`CLAUDE.md` asks you to point at the diagram number for each stage.
+
+| Stage | Box on the diagram |
+|---|---|
+| 0 | None: the AWS account under everything |
+| 1 | 1 Code + PR |
+| 2, 3 | 2 CI |
+| 4 | 9 Terraform + remote state, and 5 the artifact bucket |
+| 5 | 8 site bucket and 7 CloudFront |
+| 6 | 7 CloudFront, with its own name and certificate |
+| 7 | 9 the IAM roles, used by 6 the deploy job and by CI |
+| 8 | 9 Terraform, now run by the pipeline |
+| 9 | 3 tag, 4 build once, 5 artifact bucket |
+| 10 | 6 deploy job, which writes to 8 and invalidates 7 |
+| 11 | 10 Operate, and WAF on 7 |
+| 12, 13 | 10 Operate |
+
+## Threads that cross stages
+
+Decide these early. Later stages depend on them.
+
+- **Stage 1 → 5 (CSP).** A strict Content-Security-Policy blocks inline scripts and inline `style` attributes. Write the app with CSS classes and no inline scripts. Then the CSP can be `default-src 'self'` plus only what the app needs.
+- **Stage 1 → 9, 10 (version and environment).** The status page shows the version, fixed at build time, and the environment, read from `/config.json` at run time. The stage 10 smoke test uses curl, and curl cannot run JavaScript. So it needs plain files: `/config.json` for the environment, and a deployed `/build-info.json` (or a version field) for the version. Plan the file names in stage 1.
+- **Stage 1 → 5 (paths).** Vite puts hashed files in `/assets/`. That is the path pattern for the long-cache behaviour. Page routes (`/`, `/form`, `/status`) have no file extension. That is the rule for the rewrite function.
+- **Stage 3 → 7 (GitHub settings as code).** `COURSE.md` says "nothing by clicking" for AWS. It says nothing about GitHub settings. Options:
+  - (a) click in the UI, then export the ruleset as JSON into the repo;
+  - (b) keep JSON files in the repo and apply them with `gh api`. Repeatable and reviewable, with no stored token;
+  - (c) Terraform's GitHub provider. It needs a GitHub token stored somewhere, so avoid it.
+
+  Recommend (b). Use the same approach for the environments in stage 7.
+- **Stage 4 → 8 (lock file platforms).** The provider lock file must hold checksums for Windows and Linux. See `RESEARCH.md` section 3.
+- **Stages 5 and 13 (tags).** Some resources cannot carry tags: the CloudFront function, origin access control, and cache and response headers policies. "Tags on everything" means "on everything that supports tags". The stage 13 search by tag will not list them. `terraform destroy` still removes them.
+- **Free-plan AWS account (the learner has one).** AWS lists AWS Organizations and IAM Identity Center as not supported on it, "unless you Activate advanced AWS features". Cross-Region features are not supported either; we use one region, so there is no impact. Lambda@Edge is not supported; we use CloudFront Functions, which are. This affects stage 0 (the sign-in method) and the stage 13 discussion (a second account).
+- **Region: S3 in Mumbai (`DECISIONS.md` D-003, 2026-11-25).** This overrides the one-region rule in `COURSE.md`. The tutor recommended us-east-1; the learner chose Mumbai because it is realistic for Indian companies.
+  - Mumbai (`ap-south-1`): the state, artifact and site buckets. The AWS CLI default region and the workflows' `aws-region` are `ap-south-1`.
+  - No region: CloudFront with its function, origin access control and policies; IAM; Route 53. CloudFront resources work from the Mumbai provider.
+  - us-east-1, through a second provider with `alias = "us_east_1"`: the certificate (stage 6, if built), WAF, the CloudFront alarms and their SNS topic, the log delivery setup, and the log bucket. The log bucket sits there because AWS calls log delivery to another region "cross Region delivery", and the free plan does not support cross-Region features.
+  - Introduce the second provider when it is first needed: stage 6 if the domain is built, otherwise stage 11. The site module then declares `configuration_aliases = [aws.us_east_1]`, and each environment passes both providers. Repeat the default tags in both provider blocks.
+  - A wrong-region mistake fails quietly: an alarm in Mumbai never gets data, and a CLI command without `--region us-east-1` returns an empty list.
+  - CloudTrail shows IAM, CloudFront and Route 53 changes in us-east-1, and S3 changes in Mumbai. The stage 13 tag search runs in both regions.
+
+## Paid parts: real within budget, theory as fallback
+
+`DECISIONS.md` D-002 (2026-11-25) replaced D-001. The learner can spend a couple of dollars a month and stays on the AWS free plan, so AWS cannot charge the card.
+
+- **WAF (stage 11): build it for real.** Say the cost first. Switch it on for one or two days on `dev` only, run the proof, switch it off. About $0.30–0.60, from credits.
+- **Domain (stage 6): the learner chooses.**
+  - Real: a cheap domain from any registrar for one year (auto-renew off, check the renewal price). Terraform creates a Route 53 hosted zone ($0.50 a month, from credits). The learner copies the zone's four name servers into the registrar. This teaches DNS delegation, which a Route 53 registration hides.
+  - Theory: the four layers below.
+  - Not a Route 53 registration: credits cannot pay for it, and it probably forces the paid plan.
+
+The four layers, for any part we do not build, and as preparation before building one:
+
+1. **Theory.** What it does, why it matters, the five questions, and what changes when it is missing.
+2. **Console tour.** The learner opens the page and looks. Nothing is created before the final button (Create, Request, Submit). Say "stop before that button" every time. The learner may take screenshots. Keep them out of the public repo, or crop out the account ID and email.
+   - Stage 6: Route 53 → Registered domains → Register domains: search a name, see the price, stop before checkout. Route 53 → Hosted zones. Certificate Manager in us-east-1 → Request: see DNS validation, then cancel. The CloudFront distribution → Edit settings: alternate domain names, custom SSL certificate, security policy. Then cancel.
+   - Stage 11: WAF & Shield → Web ACLs → Create web ACL, with resource type "Amazon CloudFront distributions": the AWS managed rule groups and their capacity, the rate-based rule form, the association step. Cancel at the review step. Warn: an "enable security protections" button on a CloudFront page creates a web ACL.
+3. **Real data from AWS, free and read-only** (after stage 0 sets up the CLI):
+   - `aws route53domains list-prices --tld com --region us-east-1`
+   - `aws route53domains check-domain-availability --domain-name <name>.click --region us-east-1`
+   - `aws wafv2 list-available-managed-rule-groups --scope CLOUDFRONT --region us-east-1`
+   - `aws wafv2 describe-managed-rule-group --vendor-name AWS --name AWSManagedRulesCommonRuleSet --scope CLOUDFRONT --region us-east-1`
+   - The AWS Pricing Calculator (https://calculator.aws) needs no sign-in.
+4. **Plan before apply.** Write the Terraform behind a switch that is off by default (`waf_enabled`, `domain_name`). On the laptop, run `terraform plan -var waf_enabled=true` (or with the domain) and read the plan together. For a part we do not build, stop there: `plan` creates nothing and costs nothing. To build it for real, turn the switch on in a pull request like any other change (from stage 8 a merge applies `dev`), and turn it off again with a second pull request.
+
+Record it honestly. For a part done as theory: status "theory only" and proof "no (theory only)" in `PROGRESS.md`. Without a domain, HTTPS and the HTTP-to-HTTPS redirect still work on the `*.cloudfront.net` address, but the TLS 1.2 minimum needs an own certificate, so it stays theory.
+
+## Stage notes
+
+### Stage 0. Account safety net (learner, in the console)
+- **Decision: the daily admin sign-in.**
+  - IAM user with a console password, MFA, `AdministratorAccess` and `SignInLocalDevelopmentAccess`. On the laptop: `aws login`. Works on the free plan. Simple. No keys.
+  - IAM Identity Center is the multi-account standard, but it is not available on the learner's free plan. Explain it as theory.
+  - So: the IAM user with `aws login`.
+- Pitfall: an IAM user cannot see Billing or Budgets until the root user turns on "IAM user and role access to Billing information" on the Account page.
+- Budget: the learner picks the amount. Their limit is a couple of dollars a month (D-002), so suggest about $3. Suggest alerts at 50%, 80% and 100% of actual spend, and at 100% of forecast. Untick credits, and explain why (`RESEARCH.md` section 7). Budget data updates a few times a day, so alerts are not instant.
+- Root user: MFA on, no access keys (IAM → Security credentials shows none). Then stop using root.
+- Set the CLI profile's default region to `ap-south-1` (D-003).
+- GitHub safety (suggest; not in `COURSE.md`): 2FA and the private email setting. This repo will control production deploys.
+- Proof: `aws sts get-caller-identity` shows `...:user/<name>`, or an SSO role, and never `:root`. Agree with the learner what "the budget alert email is confirmed" means: the address is right, and AWS's email arrives.
+- Check questions: Why not use root every day? What does a thief get from a laptop with access keys, compared with one that uses `aws login`? Why untick credits in the budget?
+
+### Stage 1. The small app (tutor writes, in 4–5 parts)
+- **Decision: Node version.** Recommend 26 (Active LTS, supported to April 2029), managed with fnm. Then the pin file from stage 2 drives the laptop too. The laptop's 24.19.0 works, but it is behind on fixes and leaves support sooner.
+- **Decision: lint and TypeScript.** Today's Vite template uses oxlint and TypeScript 7. typescript-eslint cannot run on TypeScript 7 yet.
+  - Recommend the template's choice (oxlint + TS 7): fast, current, no workaround.
+  - Alternative: ESLint 10 + typescript-eslint + TypeScript 6.0.3. More common in older codebases.
+  - A good interview point either way.
+- **Decision: exact versions** in `package.json` (`save-exact=true` in `.npmrc`), or ranges plus the lock file. `CLAUDE.md` asks for exact pins.
+- Router: React Router 8 in declarative mode (`BrowserRouter` from `react-router`).
+- Tests: Vitest 5, jsdom 31, Testing Library and jest-dom 8. 10 to 15 tests, most of them on the form.
+- Parts:
+  1. scaffold (`npm create vite`, explain each generated file);
+  2. pages and routing;
+  3. the form with validation;
+  4. config loading (`public/config.json` for local runs, with a loading state and an error state);
+  5. tests and scripts.
+- Keep the cross-stage threads above in mind.
+- Windows: the npm lock file is made on Windows. Vite 8 (Rolldown) and oxlint ship native binaries as optional dependencies. If `npm ci` on Linux CI later says a platform binary is missing, it is an npm lock file problem. Let it show in stage 2, then discuss.
+- Proof: `npm run lint`, `npm test` and `npm run build` pass. Then list `dist/`: only HTML, JS, CSS, images and JSON.
+- Language note example: Next.js with server rendering needs a running server (Lambda or containers) in every later stage.
+
+### Stage 2. CI on pull request (learner writes)
+- Facts: `RESEARCH.md` section 2, for the SHAs and the runner image.
+- Pitfalls to let the tool show: a missing lock file breaks `npm ci`; a `ci-success` job that is skipped instead of failing; a Node version that differs from the laptop.
+- Discuss: a `pull_request` from a fork gets a read-only token, no secrets and no OIDC token. `pull_request_target` runs with secrets, so never check out fork code there. checkout v7 now refuses to.
+- Hints, only if asked: `node-version-file`, `cache: npm`, `permissions: contents: read`, a `concurrency` group per pull request with `cancel-in-progress: true`, and `ci-success` with `if: always()` that checks the results of its `needs`.
+
+### Stage 3. Make CI required (learner)
+- Plan limits: `RESEARCH.md` section 8. Check them again before starting.
+- The ruleset on the default branch: require a pull request with **0 approvals** (you cannot approve your own pull request), require `ci-success`, block force pushes, restrict deletions, and leave the bypass list empty.
+- Add `ci-success` after it has run at least once, so it appears in the list of checks.
+- Pitfall: a required check that never reports blocks every merge. A path filter can cause this. `ci-success` must always run.
+- Proof: `git push origin main` is rejected. A red pull request cannot be merged.
+
+### Stage 4. Terraform basics (tutor writes the bootstrap; learner runs it)
+- Versions: Terraform 1.17.2 and the AWS provider (check again). Pin both. Commit the lock file with Windows and Linux checksums.
+- Backend: `use_lockfile = true`. No DynamoDB. The provider, the backend and both buckets use `ap-south-1` (D-003).
+- Bootstrap: start with local state, apply, add the backend block, run `terraform init -migrate-state`. Show the state file before and after.
+- Buckets: state and artifact buckets with versioning, default encryption, Block Public Access, ACLs disabled, a bucket policy that refuses plain HTTP, and `prevent_destroy`. Artifact lifecycle: `builds/` expire after 30 days, `releases/` are kept. Bucket names must be unique across all of AWS.
+- `default_tags` in the provider: `project`, `environment`, `managed-by`.
+- Proofs: the plan shows no changes. Change a tag in the console and see the drift. Run two applies in two terminals: the second fails with "Error acquiring the state lock".
+
+### Stage 5. The site module (tutor writes; learner explains each block)
+- Content for the proof: the bucket stays empty until stage 10. Upload the stage 1 `dist/` to the `dev` bucket by hand (`aws s3 sync`), and say that stage 10 replaces this step.
+- Bucket policy for origin access control: allow `cloudfront.amazonaws.com`, with `AWS:SourceArn` set to this distribution. Without `s3:ListBucket`, a missing file returns 403, not 404. Discuss which is easier to operate at 3 a.m.
+- Rewrite function: `cloudfront-js-2.0`, on viewer request. Rewrite paths with no file extension to `/index.html`.
+- Response headers policy: HSTS, nosniff, frame options, referrer policy and CSP (see the CSP thread).
+- Price class: `COURSE.md` says to change it only when the users are elsewhere. The main user, the learner, is in India. Price Class 100 has no Indian edge locations; Price Class 200 has them. Inside the free 1 TB a month, the bill is the same. Discuss it with the five questions and record the choice.
+- The site buckets are in Mumbai (D-003). The origin uses the bucket's regional domain name. The S3 URL for the 403 proof is `https://<bucket>.s3.ap-south-1.amazonaws.com/index.html`.
+- `prevent_destroy` cannot take a variable in older Terraform (check again, `RESEARCH.md` section 9). If that is still true, protect `prod` another way, for example two resource blocks switched by `count`. Explain the trade-off.
+- Proof commands on Windows: `curl.exe -I https://<id>.cloudfront.net/`. The S3 URL gives 403. Refresh `/form`. Request one asset twice and look for `x-cache: Hit from cloudfront`.
+
+### Stage 6. Domain (optional, costs money)
+- Follow `DECISIONS.md` D-002 and "Paid parts" above: a cheap domain from another registrar, with DNS in Route 53, or theory. Say the cost first.
+- With another registrar: Terraform creates the hosted zone, and the learner copies its four name servers into the registrar. The change can take hours to spread. `nslookup -type=NS <domain>` shows the current state.
+- Say the cost first (`RESEARCH.md` section 6), and that a registration is not refundable.
+- Free-plan accounts: credits cannot pay for a domain, so registering probably needs the paid plan. Check.
+- Registering a domain in Route 53 creates a hosted zone by itself. Import that zone into Terraform. Do not create a second zone: its name servers would not match.
+- Certificate in us-east-1, DNS validation, a TLS 1.2 minimum security policy (check the current recommended name), `sni-only`.
+
+### Stage 7. Keyless AWS login (tutor writes; learner runs it, then tries to break it)
+- Check the GitHub limits again first (`RESEARCH.md` section 8).
+- **Immutable subject claims.** The repository is newer than 15 July 2026. Before writing trust policies, run the two `gh api` checks in `RESEARCH.md` section 8. Write the exact subjects with `StringEquals`.
+- Create the OIDC provider and the three roles from the laptop, at bootstrap level, never from the pipeline. A role that can edit its own permissions is a privilege escalation.
+- The `plan` role is read-only, but `use_lockfile` writes a `.tflock` object even during `plan`. Either let it write that one key, or run pull request plans with `-lock=false`. Decide together and explain.
+- Environments `dev` and `prod`. On `prod`: the learner as required reviewer, "prevent self-review" off, **admin bypass off**, and deployments only from `main` and release tags.
+- In the workflow: `permissions` with `id-token: write` and `contents: read`. `configure-aws-credentials` with `allowed-account-ids` as an extra guard, and `aws-region: ap-south-1` (D-003).
+- The repo is public, so workflow logs and YAML are public too. AWS says account IDs are not secret, but decide together: role ARNs in the YAML or in repository variables, and whether to mask the account ID in logs.
+- Proof: a workflow prints its AWS identity with no stored keys. A job that asks for the `prod` role without `environment: prod` fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+
+### Stage 8. Terraform in the pipeline (learner, with hints)
+- Pitfalls to let the tool show: the plan comment fails without `pull-requests: write`; a lock file without Linux checksums; the `plan` role and the state lock.
+- Hints, only if asked: a `concurrency` group per environment with `cancel-in-progress: false`; `-input=false`; `-detailed-exitcode`. A saved plan file can contain sensitive values, so keep its artifact retention short.
+
+### Stage 9. Version, build once (learner)
+- Pitfalls to let the tool show: `git describe` fails on a shallow checkout, because it needs history and tags; `git describe` fails before the first tag exists, so the version needs a fallback; creating a tag needs `contents: write`.
+- Discuss: no dependency cache in the release workflow (cache poisoning), or a restore-only cache. Extra protection for "never overwritten": `RESEARCH.md` section 9.
+
+### Stage 10. The deploy job (learner, with hints)
+- Upload order: hashed files first, with a one-year immutable cache. Then `index.html` and `config.json`, with no cache. No `--delete`, so open browser tabs keep working. Agree how old hashed files are cleaned up.
+- From Git Bash, invalidation paths need `MSYS_NO_PATHCONV=1`.
+- Smoke test: curl reads `/config.json` and the version file (see the cross-stage thread). A real browser test with Playwright is optional.
+
+### Stage 11. Logs, alarms, WAF (tutor writes the Terraform; learner sets the thresholds)
+- Region (D-003): everything in this stage that belongs to CloudFront goes through the `us_east_1` provider: the alarms, the SNS topic and subscription, the log delivery, the log bucket and WAF.
+- Logs: standard logging v2 to S3. No ACLs and no delivery charge. Create the log delivery resources in us-east-1. Logs expire after 90 days.
+- Alarms: `4xxErrorRate` and `5xxErrorRate` in the `AWS/CloudFront` namespace, with dimensions `DistributionId` and `Region=Global`, in us-east-1. The SNS email subscription stays "pending" until the learner clicks the link in the email.
+- To make the 4xx alarm fire: request files that do not exist, such as `/missing.js`. Paths with no extension are rewritten to the home page, so they will not do it.
+- Scheduled smoke test: a GitHub Actions `schedule`, free on a public repo. In a public repo, scheduled workflows are switched off after 60 days without activity. CloudWatch Synthetics costs money; skip it.
+- WAF: scope `CLOUDFRONT`, in us-east-1, behind a variable that is off by default. D-002: build it for real. Say the cost first. Turn it on for the `dev` proof only, with a pull request, then off again with a second one. Keep the burst test small and on `dev` only.
+- Discussion: CloudFront flat-rate plans (`RESEARCH.md` section 7).
+
+### Stage 12. Incident drills
+- Open `INCIDENTS.md` only now. Nothing about it is written here.
+- If the domain or WAF are not built, or are switched off by then, pick drills that need neither.
+- The learner investigates in two regions (D-003): S3 in Mumbai; alarms, logs and CloudFront changes in us-east-1.
+
+### Stage 13. Upkeep and teardown (learner)
+- Dependabot for `npm`, `github-actions` and `terraform`. Dependency review, free on public repos. Secret scanning with push protection (check the defaults again).
+- Nightly drift check: `terraform plan -detailed-exitcode`. Exit code 2 means drift.
+- Teardown proof: `aws resourcegroupstaggingapi get-resources --tag-filters Key=environment,Values=dev` returns nothing, run once with `--region ap-south-1` and once with `--region us-east-1` (D-003). Remember the resources that cannot carry tags.
+- Discuss a second account for `prod`: it needs AWS Organizations, which the learner's free plan does not support. Theory only, unless the learner upgrades.

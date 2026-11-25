@@ -1,0 +1,211 @@
+# Research notes
+
+Facts the course depends on, checked on **2026-11-24**.
+
+Versions, prices and limits change. Before you use a fact that is more than about 30 days old, check it again and update its date here.
+
+## How to check again quickly
+
+| Fact | How |
+|---|---|
+| Latest release of an action | The repository's Releases page |
+| Commit SHA of an action tag | `git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1` (no login needed) |
+| Latest npm package | `npm view vite version` |
+| Terraform | https://releases.hashicorp.com/terraform/ |
+| AWS provider | https://registry.terraform.io/providers/hashicorp/aws/latest |
+| Node.js release lines | https://github.com/nodejs/Release |
+| AWS prices | The service's pricing page (see Sources) |
+
+## 1. Tools
+
+| Tool | Latest | Notes |
+|---|---|---|
+| Git for Windows | 2.56.1 | |
+| AWS CLI v2 | 2.42.2 | `aws login` needs 2.32 or later |
+| Terraform | 1.17.2 (2026-11-11) | 1.16.7 is the previous line |
+| GitHub CLI | 2.105.0 | |
+| fnm | 1.39.0 | winget id `Schniz.fnm` |
+| tenv (Terraform version manager) | 4.16.9 | optional |
+
+## 2. GitHub Actions to pin
+
+Pin each action to its full commit SHA, and keep the version in a comment:
+
+`uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`
+
+| Action | Version | Commit SHA | From the release notes |
+|---|---|---|---|
+| actions/checkout | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` | v6 keeps credentials in a separate file. v7 refuses to check out fork PR code in `pull_request_target` and `workflow_run` |
+| actions/setup-node | v7.1.0 | `949feb2413d6458794dcd2491c4babbbce0c15c1` | v6 limits automatic caching to npm. The v7 docs warn about cache poisoning and suggest restore-only caches where it matters |
+| actions/cache | v6.1.0 | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` | |
+| actions/upload-artifact | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7 can upload one file without zipping it (`archive: false`) |
+| actions/download-artifact | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` | v8 fails on a hash mismatch by default |
+| aws-actions/configure-aws-credentials | v6.3.0 | `e1253824e5c10ff9df46874f81ed3ec929e19cfd` | v5: stricter true/false inputs, and `allowed-account-ids`. v6: runs on Node 24 |
+| hashicorp/setup-terraform | v4.0.1 | `dfe3c3f87815947d99a8997f908cb6525fc44e9e` | v4 runs on Node 24 |
+| actions/dependency-review-action | v5.0.1 | `bbc44d14a204704ccc493733616cd1e93a0321ec` | stage 13 |
+
+All eight tags point straight at commits (lightweight tags), so these SHAs are the ones to use.
+
+**Runner image.** GitHub moved `ubuntu-latest` from Ubuntu 24.04 to 26.04 between 19 October and 19 November 2026. Pin `ubuntu-26.04`. Then the next move cannot change your build without a commit.
+
+## 3. Terraform
+
+- Terraform 1.17.2.
+- AWS provider `hashicorp/aws` 6.74.0, published 2026-11-23. A release that is one day old may still get a quick fix. Check again at stage 4.
+- GitHub provider `integrations/github` 6.13.0. Needed only if GitHub settings are managed with Terraform.
+- **State locking.** The S3 backend locks with a lock file in the bucket (`use_lockfile = true`). The old DynamoDB lock table is deprecated, so the bootstrap does not need one.
+- **Lock file platforms.** `.terraform.lock.hcl` records provider checksums. A lock file made only on Windows may not match Linux in CI. `terraform providers lock -platform=windows_amd64 -platform=linux_amd64` records both.
+
+## 4. Node.js
+
+| Line | Status on 2026-11-24 | Latest | End of life |
+|---|---|---|---|
+| 26 "Lithium" | Active LTS since 2026-10-28 | 26.13.1 | 2029-04-30 |
+| 24 "Krypton" | Maintenance LTS since 2026-10-20 | 24.22.3 | 2028-04-30 |
+| 22 "Jod" | Maintenance LTS | 22.23.5 | 2027-04-30 |
+
+- From Node 27 (April 2027) there is one major release a year, and every release becomes LTS. Node 26 is the last release under the old odd/even model.
+- The laptop has 24.19.0. It works with every library in section 5, but it is behind on security fixes.
+
+## 5. App libraries (stage 1)
+
+What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` template today:
+
+- Vite 8, `@vitejs/plugin-react` 6, React 19.3 and TypeScript 7.0, the new native compiler.
+- **oxlint** as the linter. No ESLint.
+- No test setup.
+- `build` runs `tsc -b && vite build`.
+
+| Package | Latest | Notes |
+|---|---|---|
+| vite | 8.3.8 | Node ^20.19 or >=22.12 |
+| react, react-dom | 19.3.1 | |
+| react-router | 8.5.2 | v8 shipped 2026-06-17. Use the `react-router` package; `react-router-dom` is gone. Needs Node >=22.22 and React >=19.2.7 |
+| typescript | 7.0.2 | Native compiler. **No programmatic API until 7.1**, so tools that need the API, such as typescript-eslint, do not work with it |
+| typescript (6.x) | 6.0.3 | The newest line that typescript-eslint supports |
+| typescript-eslint | 8.74.0 | Requires `typescript >=4.8.4 <6.1.0` |
+| eslint | 10.15.0 | |
+| oxlint | template asks for `^1.90.0` | |
+| vitest | 5.1.1 | Node ^22.12, ^24 or >=26 |
+| jsdom | 31.0.1 | Node ^22.22.2, ^24.15 or >=26 |
+| @testing-library/react | 16.3.3 | |
+| @testing-library/user-event | 14.6.13 | |
+| @testing-library/jest-dom | 8.0.0 | Now made for Vitest 5 (requires `vitest >=5 <6`) |
+| prettier | 3.10.1 | |
+| @playwright/test | 1.65.1 | Only if a smoke test uses a real browser |
+
+## 6. AWS prices (us-east-1, list prices in USD)
+
+| Service | Price | Source |
+|---|---|---|
+| CloudFront, always free each month | 1 TB out, 10 million HTTP and HTTPS requests, 2 million CloudFront Functions runs | CloudFront pay-as-you-go page |
+| CloudFront above that | HTTPS: $0.0100 per 10,000 requests. Data: $0.085 per GB (North America and Europe) | same |
+| CloudFront invalidations | First 1,000 paths a month free, then $0.005 a path | same |
+| CloudFront Functions | $0.10 per million runs | same |
+| CloudFront price classes | Price Class 100: US, Mexico, Canada, Europe, Israel, Türkiye. Price Class 200 adds Asia (including India), the Middle East and Africa. "All" adds South America and Australia. Inside the free allowance the bill is the same (checked 2026-11-25) | same |
+| CloudFront access logs to S3 | No delivery charge. You pay for S3 storage. Parquet output costs extra | same |
+| S3 to CloudFront transfer | Free | same |
+| ACM certificates for CloudFront | Free | same |
+| WAF | $5 per web ACL a month and $1 per rule or rule group a month, both charged by the hour. $0.60 per million requests | WAF pricing page |
+| Route 53 hosted zone | $0.50 a month. Not prorated. Free if deleted within 12 hours | Route 53 pricing page |
+| Route 53 queries | $0.40 per million. Alias queries to CloudFront are free | same |
+| Domains (after the July 2026 price change) | A year: `.click` $3, `.link` $5, `.com` $16, `.org` $16, `.net` $17, `.dev` $17, `.xyz` $19, `.cloud` $26, `.site` $28, `.online` $28 | Two price trackers that agree (the AWS price list PDF could not be read here) |
+| Domain refunds | None: "Domain name registrations and renewals are not refundable" | Route 53 developer guide |
+| AWS Budgets | Watching budgets and alerts is free. Action-enabled budgets: the first two are free, then $0.10 a day each | Budgets pricing page |
+| CloudWatch, always free each month | 10 custom metrics and alarms. 5 GB of log ingestion and 5 GB of log storage (checked 2026-11-25) | AWS Free Tier page and CloudWatch pricing page |
+| Not checked yet | S3 Standard about $0.023 per GB-month (some sources say 5 GB is always free for new accounts; not confirmed). Alarms above the free 10: about $0.10 each a month. SNS email: free amount not confirmed | Check at stages 4 and 11 |
+
+**This course with no domain and no WAF:** about $0–1 a month. Storage is a few MB. Traffic stays inside the free allowances. Four alarms fit inside the free ten.
+
+**Our WAF design** (core rule set, known bad inputs, IP reputation list, one rate rule): $5 + 4 × $1 = about $9 a month for each environment that has it on. One day on `dev` costs about $0.30.
+
+**A domain for the first year:** `.com` $16 + 12 × $0.50 for the zone = about $22. `.click` $3 + $6 = about $9.
+
+## 7. AWS account facts
+
+- **Account plans** (for accounts created after 15 July 2025):
+  - Free plan: $100 credits at sign-up and up to $100 more for small tasks. It lasts 6 months or until the credits are used. No charges. Some services are not available. The account closes at the end unless upgraded (90 days to upgrade).
+    - When it ends (checked 2026-11-25): "your account closes automatically, and you lose access to your resources and data." AWS keeps the content for 90 days, then permanently deletes the account and all its resources. Upgrading within those 90 days keeps the account.
+    - After an upgrade (Free Tier FAQ, checked 2026-11-25): "your remaining Free Tier credits will automatically apply to future AWS bills until they expire. Free Tier credits expire 12 months after you create your account." Other FAQ answers say 6 months; the learner's console shows 12 months. "You will be automatically charged for any usage beyond the credit balance or when you access a service where credits don't apply." An optional monthly spend limit can be set at upgrade, from $20 (not checked in detail).
+    - The upgrade cannot be undone: "No, you cannot downgrade your Paid plan to the Free plan."
+    - Sign-up: "A payment method isn't required to sign up for most new customers." So a free-plan account may have no card on file.
+    - Credits never pay for (Promotional Credit Terms): Route 53 domain registration or transfer, AWS Marketplace, some Support plans, upfront fees for Savings Plans and Reserved Instances, and a few other services. Some services are "not eligible for promotional credit".
+    - Taxes: "Promotional Credit will not be applied against any sales, use, gross receipts, or similar transaction-based taxes." Check whether the learner's bills show tax (GST in India).
+    - Not found: whether AWS warns by email before the free plan ends.
+  - Paid plan: all services.
+  - Joining AWS Organizations upgrades a free-plan account to paid automatically.
+- **What the free plan supports** (checked 2026-11-25): S3, CloudFront (but not Lambda@Edge), WAF (but not Shield), Route 53 (domain registration is not mentioned), ACM (but not exportable certificates), IAM, CloudWatch and CloudWatch Logs, SNS, Budgets and CloudTrail. Multi-Region and cross-Region features are not supported. Free-plan accounts "only have Always Free offerings active"; other usage is paid from credits. Credits cannot pay for a domain.
+- **`aws login`.** The AWS CLI can use your console sign-in to get short-term credentials. No access keys. The CLI refreshes them for up to 12 hours. An IAM user needs the managed policy `SignInLocalDevelopmentAccess`. They are cached in `~/.aws/login/cache`.
+- **IAM Identity Center and AWS Organizations** are on AWS's list of services not supported on the free plan, "unless you Activate advanced AWS features". On the paid plan, Identity Center needs Organizations for AWS account access.
+- **Budgets include credits by default** (`IncludeCredit` and `IncludeRefund` are true by default). While credits pay the bill, such a budget sees about $0 and never alerts. Untick credits to watch real usage.
+- **CloudFront flat-rate plans** (Free $0, Pro $15, Business $200, Premium $1,000 a month, since November 2025). They bundle WAF, DDoS protection, DNS and more, with no overage charges. This course does not use them, because:
+  - accounts on the AWS free plan cannot subscribe;
+  - a WAF web ACL must stay attached, so WAF cannot be switched off;
+  - custom cache and response headers policies (our CSP needs one) need the Business plan or higher;
+  - plans are attached in the console, CLI or API. No Terraform support was found.
+
+  They make a good stage 11 discussion: a cost choice a real small team might make.
+- **CloudFront access logs.** "Standard logging (legacy)" needs ACLs on the log bucket ("Don't choose an Amazon S3 bucket with S3 Object Ownership set to bucket owner enforced"). "Standard logging (v2)" does not. Use v2, so every bucket keeps ACLs disabled.
+- **Region rules for CloudFront.** These must be in us-east-1, whatever the main region: the ACM certificate that CloudFront uses, the WAF web ACL with scope `CLOUDFRONT`, CloudWatch alarms on CloudFront metrics (and the SNS topic they notify, in the same region as the alarm), and the standard logging v2 delivery source. This is why `COURSE.md` uses one region.
+  - v2 logs can go to an S3 bucket in another region ("cross Region delivery"), but the API calls must be made in us-east-1 (checked 2026-11-25).
+  - A CloudWatch alarm notifies an SNS topic in its own region. Cross-region alerting needs an extra hop (EventBridge or Lambda).
+  - CloudTrail records changes to global services (IAM, CloudFront, Route 53) in us-east-1.
+  - Mumbai is `ap-south-1`. `ap-south-2` is Hyderabad, an opt-in region that must be switched on first.
+
+## 8. GitHub plan limits and behaviour
+
+Checked now. Check again before stages 3 and 7, as `CLAUDE.md` asks.
+
+- **Rulesets** are available in public repositories on GitHub Free. Repository admins are not exempt unless they are on the ruleset's bypass list.
+- **Environments** on GitHub Free work in public repositories only.
+  - Up to 6 required reviewers. One approval is enough.
+  - "Prevent self-review" is optional. Leave it off when you are the only reviewer.
+  - Wait timers and deployment branch and tag rules are available.
+  - **By default, administrators can bypass environment protection rules.** Turn that off for `prod`, or the approval proves nothing.
+- **Actions minutes.** Standard GitHub-hosted runners are free in public repositories. Larger runners are billed.
+- **OIDC subject claim (important for stage 7).** Repositories created after 15 July 2026 get an *immutable* subject that includes numeric IDs.
+  - GitHub's documented example: `repo:octo-org@123456/octo-repo@456789:ref:refs/heads/main`.
+  - By the same pattern, a job in the `prod` environment should get `repo:OWNER@OWNER_ID/REPO@REPO_ID:environment:prod`, and a pull request `repo:OWNER@OWNER_ID/REPO@REPO_ID:pull_request`. GitHub does not show these two exactly, so confirm them at stage 7:
+    - `gh api repos/OWNER/REPO/actions/oidc/customization/sub` shows `use_immutable_subject`;
+    - `gh api repos/OWNER/REPO --jq '.id, .owner.id'` gives the two IDs;
+    - a refused login shows the real subject in CloudTrail, in the `AssumeRoleWithWebIdentity` event.
+  - Most tutorials show the old `repo:OWNER/REPO:...` form. It will not match a new repository.
+- **OIDC audience for AWS:** `sts.amazonaws.com`. `configure-aws-credentials` sets it.
+
+## 9. Still to check, at the stage that needs it
+
+| Stage | Question |
+|---|---|
+| 4 | Is S3 Standard still about $0.023 per GB-month? |
+| 5 | Can `prevent_destroy` take a variable in Terraform 1.17? Older versions: no. Then `prod` protection needs another pattern |
+| 6 | Can a free-plan account register a domain at all, or must it upgrade first? Which TLS security policy is the current recommended one? |
+| 7 | The exact immutable subject for `environment` and `pull_request` (section 8). Is `thumbprint_list` still optional on the OIDC provider in the AWS provider? |
+| 9 | S3 conditional writes (`If-None-Match`), and a bucket policy that enforces them, so an artifact can never be overwritten. GitHub tag rules and "immutable releases" |
+| 11 | CloudWatch alarm and SNS prices. The minimum limit and time windows of a WAF rate-based rule |
+| 13 | Secret scanning and push protection defaults for public repositories |
+
+## Sources
+
+- Versions: each action's GitHub releases, the npm registry, `git ls-remote` (all on 2026-11-24)
+- Terraform: https://releases.hashicorp.com/terraform/ and https://registry.terraform.io/providers/hashicorp/aws/latest
+- S3 backend: https://developer.hashicorp.com/terraform/language/backend/s3
+- Node.js: https://github.com/nodejs/Release and https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule
+- TypeScript 7: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/
+- React Router 8: https://reactrouter.com/8.0.0/changelog
+- Ubuntu 26 runner: https://github.blog/changelog/2026-09-17-ubuntu-26-generally-available-and-latest-migration
+- CloudFront pay-as-you-go: https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/
+- CloudFront flat-rate plans: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html and https://docs.aws.amazon.com/PricingPlanManager/latest/UserGuide/plans.html
+- CloudFront logging: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html and https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging-legacy-s3.html
+- WAF: https://aws.amazon.com/waf/pricing/
+- Route 53: https://aws.amazon.com/route53/pricing/ and https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html
+- Domain prices (third party): https://costgoat.com/pricing/route-53-domains (updated 2026-10-20) and https://dev.classmethod.jp/en/articles/route53-tld-pricing-change-2026/
+- AWS Budgets: https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/ and https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_CostTypes.html
+- AWS account plans: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html and https://aws.amazon.com/free/free-tier-faqs/
+- AWS Promotional Credit Terms: https://aws.amazon.com/awscredits/
+- Free plan services: https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html and https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/tracking-free-tier-usage.html
+- CloudWatch pricing: https://aws.amazon.com/cloudwatch/pricing/
+- `aws login`: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html
+- GitHub rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
+- GitHub environments: https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments
+- GitHub OIDC: https://docs.github.com/en/actions/reference/security/oidc, https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens, https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws and https://docs.github.com/en/rest/actions/oidc
+- GitHub Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions
