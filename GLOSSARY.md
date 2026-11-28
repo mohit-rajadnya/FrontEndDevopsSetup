@@ -31,6 +31,10 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Vite | A build tool for web front-ends. While you code, it runs the app on your laptop and updates the page when you save. For a release, it turns the source code into plain static files in `dist/`. It removes TypeScript types without checking them; `tsc` does the checking. `create-vite` is a separate small tool that only creates a new project, once | 1 |
 | Dev server | A small web server on your laptop (Vite's runs at `http://localhost:5173`) that shows the app while you code. Only for development; real visitors never use it | 1 |
 | Server-side rendering (SSR) | A server builds the HTML for each visitor, on every request, so a program must run all the time. The opposite of a static site, where the HTML is built once, at build time, and a bucket can serve it. Next.js is the best-known React framework that does it | 1 |
+| Artifact | The finished output of one build, stored so it can be deployed later. In this course: `site.zip` for one version (stage 9) | 1 |
+| Build once, deploy many | Build each version one time, then deploy that same artifact to dev, then prod. Never rebuild for prod | 1 |
+| Promote | Move an artifact that passed in one environment, unchanged, to the next one (dev → prod) | 1 |
+| Runtime configuration | Settings an app reads when it starts, not when it is built, so one build works in every environment. Here: `config.json`, written by the deploy job | 1 |
 | Bundle | The few large files a build tool makes by joining many small source files and removing what is not needed. The browser downloads a few files instead of hundreds | 1 |
 | Static files | Files a server sends exactly as they are: HTML, CSS, JavaScript and images. No program runs on the server to make them, so a storage bucket can serve them | 1 |
 | Edge location | A CloudFront site in a city, for example Mumbai. It keeps copies of your files close to the people who ask for them | 5 |
