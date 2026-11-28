@@ -91,3 +91,19 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - They are plain files, so the smoke test can check them with `curl` after every deploy.
 - A missing file can come back as the home page with status 200, so a smoke test checks the content, not just the status.
 - `config.json` is public. Never put a secret in it.
+
+### Part 5: Tests and CI scripts
+
+**Worked on:** 14 tests and four check scripts: lint, typecheck, test and build.
+
+**Know:**
+- CI runs these four scripts on every pull request. Separate scripts show exactly which check failed. Exit code 1 fails the job.
+- Tests run in a simulated browser inside Node (jsdom). There is no real browser to install, so they run on any CI machine in seconds.
+- Test tools are dev dependencies: they check the code and are never shipped. `dist/` is the same with or without tests.
+- A smoke test must check values (the expected environment and version), not just "the page loads". A forgotten `config.json` doesn't fail: the site silently shows `local`.
+
+**Questions:**
+- *What is in `dist/`, and how do the other pages load?* `index.html`, one JS file holding every page, one CSS file, and the files from `public/`. Pages aren't separate files: the JS reads the URL and draws the page.
+- *Why is it called "dist"?* It's short for distribution, the files you ship. It's Vite's default output folder.
+- *What does typecheck do?* `tsc -b` checks that the types fit across all the code, and writes nothing. Vite's build skips this check, so without it, type errors would ship.
+- *The deploy forgets prod's `config.json`. What happens, and is that DevOps knowledge?* The site loads and says `local`, with no error. Yes, it is: the deploy is yours, silent failures are the dangerous ones, and the smoke test must check the value.
