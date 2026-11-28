@@ -91,6 +91,11 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 | @testing-library/react | 16.3.3 | |
 | @testing-library/user-event | 14.6.13 | |
 | @testing-library/jest-dom | 8.0.0 | Now made for Vitest 5 (requires `vitest >=5 <6`) |
+
+**Re-checked 2026-11-27 with `npm view`** (for the learner's choice of ESLint and TypeScript 6, D-012):
+- create-vite 9.4.0 has a `--eslint` flag ("use ESLint instead of Oxlint, only for React templates"). With `--template react-ts --eslint` it gives `typescript ~6.0.3`, `eslint ^10.15.0`, `@eslint/js ^10.0.1`, `typescript-eslint ^8.73.0`, `eslint-plugin-react-hooks ^7.1.1`, `eslint-plugin-react-refresh ^0.5.8`, `globals ^17.14.0`, `vite ^8.4.0`, `@vitejs/plugin-react ^6.3.0`, `@types/node ^26.6.6`.
+- Latest: vite 8.4.0, react-router 8.5.3, vitest 5.1.2, typescript-eslint 8.74.0, @types/react 19.3.3, @types/react-dom 19.3.0. `@types/node` for Node 24: 24.19.4.
+- Peer ranges: typescript-eslint 8.74.0 needs `eslint ^8.57 || ^9 || ^10` and `typescript >=4.8.4 <6.1.0`. eslint-plugin-react-hooks 7.1.1 and eslint-plugin-react-refresh 0.5.8 accept ESLint 10. ESLint 10 and @eslint/js 10 need Node `^20.19.0 || ^22.13.0 || >=24`.
 | prettier | 3.10.1 | |
 | @playwright/test | 1.65.1 | Only if a smoke test uses a real browser |
 
@@ -126,7 +131,7 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 - **Account plans** (for accounts created after 15 July 2025):
   - Free plan: $100 credits at sign-up and up to $100 more for small tasks. It lasts 6 months or until the credits are used. No charges. Some services are not available. The account closes at the end unless upgraded (90 days to upgrade).
     - When it ends (checked 2026-11-25): "your account closes automatically, and you lose access to your resources and data." AWS keeps the content for 90 days, then permanently deletes the account and all its resources. Upgrading within those 90 days keeps the account.
-    - After an upgrade (Free Tier FAQ, checked 2026-11-25): "your remaining Free Tier credits will automatically apply to future AWS bills until they expire. Free Tier credits expire 12 months after you create your account." Other FAQ answers say 6 months; the learner's console shows 12 months. "You will be automatically charged for any usage beyond the credit balance or when you access a service where credits don't apply." An optional monthly spend limit can be set at upgrade, from $20 (not checked in detail).
+    - After an upgrade (Free Tier FAQ, checked 2026-11-25): "your remaining Free Tier credits will automatically apply to future AWS bills until they expire. Free Tier credits expire 12 months after you create your account." Other FAQ answers say 6 months; the learner's console shows 12 months. "You will be automatically charged for any usage beyond the credit balance or when you access a service where credits don't apply." Spend limit (FAQ Paid plan Q2, checked 2026-11-26): "When you upgrade to a Paid plan, you can set a monthly spend limit for your project starting at $20." Notifications at 50%, 75% and 90%. "If your project reaches its spend limit, AWS will pause your project and stop its resources until the next month, unless you increase the spend limit." Optional "early cost controls" can stop new launches or pause idle or expensive resources. The FAQ does not say whether credits or taxes count towards the limit, or what it costs.
     - The upgrade cannot be undone: "No, you cannot downgrade your Paid plan to the Free plan."
     - Sign-up: "A payment method isn't required to sign up for most new customers." So a free-plan account may have no card on file.
     - Credits never pay for (Promotional Credit Terms): Route 53 domain registration or transfer, AWS Marketplace, some Support plans, upfront fees for Savings Plans and Reserved Instances, and a few other services. Some services are "not eligible for promotional credit".
@@ -138,6 +143,7 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 - **`aws login`.** The AWS CLI can use your console sign-in to get short-term credentials. No access keys. The CLI refreshes them for up to 12 hours. An IAM user needs the managed policy `SignInLocalDevelopmentAccess`. They are cached in `~/.aws/login/cache`.
 - **IAM Identity Center and AWS Organizations** are on AWS's list of services not supported on the free plan, "unless you Activate advanced AWS features". On the paid plan, Identity Center needs Organizations for AWS account access.
 - **Budgets include credits by default** (`IncludeCredit` and `IncludeRefund` are true by default). While credits pay the bill, such a budget sees about $0 and never alerts. Untick credits to watch real usage.
+- **Budget email recipients must verify** (seen 2026-11-27 in a banner on the Budgets console page): "Email recipients added on or after September 30, 2026 must verify their address before receiving budget notifications. Recipients added before that date are unaffected." So task 0.5's proof needs one extra step: click the verification link in the email AWS sends. The CLI (2.42.2) shows budgets with either the older `CostTypes` and `CostFilters` fields, or the newer `FilterExpression` field. `BillingViewArn` holds the account ID, so leave it out of any output that is pasted.
 - **CloudFront flat-rate plans** (Free $0, Pro $15, Business $200, Premium $1,000 a month, since November 2025). They bundle WAF, DDoS protection, DNS and more, with no overage charges. This course does not use them, because:
   - accounts on the AWS free plan cannot subscribe;
   - a WAF web ACL must stay attached, so WAF cannot be switched off;
@@ -177,6 +183,7 @@ Checked now. Check again before stages 3 and 7, as `CLAUDE.md` asks.
 | Stage | Question |
 |---|---|
 | 4 | Is S3 Standard still about $0.023 per GB-month? |
+| 4 | Does the Terraform AWS provider read an `aws login` profile (`login_session` in `~/.aws/config`)? The `aws login` docs (2026-11-26) don't mention Terraform. If it doesn't, use the docs' workaround: a second profile with `credential_process = aws configure export-credentials --profile <name> --format process` |
 | 5 | Can `prevent_destroy` take a variable in Terraform 1.17? Older versions: no. Then `prod` protection needs another pattern |
 | 6 | Can a free-plan account register a domain at all, or must it upgrade first? Which TLS security policy is the current recommended one? |
 | 7 | The exact immutable subject for `environment` and `pull_request` (section 8). Is `thumbprint_list` still optional on the OIDC provider in the AWS provider? |

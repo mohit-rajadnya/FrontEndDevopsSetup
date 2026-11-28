@@ -17,7 +17,9 @@ The tutor checked this laptop on 2026-11-24 with read-only commands. Nothing was
 | fnm (Node version manager) | stage 2 | missing | 1.39.0 | Wait. We decide in stage 1 |
 | curl | stages 5, 10, 11 | `curl.exe` (built into Windows) | — | OK. See the PowerShell note in section 4 |
 
-Your shell is Windows PowerShell 5.1. Git Bash is installed too.
+**Session 1 (2026-11-25):** the learner installed the AWS CLI 2.42.2, Terraform 1.17.2 and gh 2.105.0, and the tutor checked them. Git is set up: `init.defaultBranch=main`, name, and the GitHub noreply email. Line endings are handled by `.gitattributes` in the repository. `gh` is logged in over HTTPS, with the `repo` and `workflow` scopes.
+
+Your shell is Windows PowerShell 5.1. Git Bash is installed too, and it is the default terminal in VS Code (D-005).
 
 VS Code extensions found: Prettier and Claude Code. Useful later: HashiCorp Terraform (`hashicorp.terraform`) and GitHub Actions (`github.vscode-github-actions`).
 

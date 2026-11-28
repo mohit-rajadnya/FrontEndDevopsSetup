@@ -17,9 +17,11 @@ Preparation for the tutor (Claude), written on 2026-11-24, before session 1.
   - The learner says an EC2 instance and Redshift are running (2026-11-25). The credit list says RDS or Aurora. The bill by service will show which.
   - In stage 0, first find the November cost by service.
   - A budget probably exists already. Look at it before creating a new one. If it includes credits, it saw about $0 and never warned. Let the learner discover that.
+  - Result, 2026-11-27: the learner found three old budgets at $0.00 and worked out why (credits included). The cost was not EC2 plus Redshift: it was a console-made web stack in eu-north-1 (Auto Scaling group, 2 × t3.micro, ALB, 2 Elastic IPs). The learner deleted it the same day, and a sweep of all 17 regions found nothing left except the free `shiptrack` state bucket and lock table. The learner then chose no new budgets (D-010), so the budget proof of stage 0 was not seen. The three old budgets (credits included, an email at 100% of $1, $5 and $10) are the guard on money that reaches the card.
+  - Good example for teaching later: an Auto Scaling group re-creates instances you terminate by hand. The fix is to change the desired state, not reality. This is the same idea as Terraform.
 - The learner is in India. Region (D-003): S3 in Mumbai (`ap-south-1`); CloudFront's helpers and the log bucket in us-east-1. See the Region thread below.
 - Terraform is new to the learner (2026-11-25). Give basic definitions of Terraform terms as they come up, even at fast pace (D-004).
-- The learner plans to teach this project later to someone else: an aspiring DevOps engineer with basic knowledge of most DevOps tools. Write `DECISIONS.md` and `GLOSSARY.md` so they work as teaching material. At the end of each stage, offer a short "teach it back" exercise.
+- ~~The learner plans to teach this project later to someone else. Offer a "teach it back" exercise at the end of each stage.~~ **Replaced 2026-11-28 by the learner:** justify every choice by what production teams actually do, never by "your future student". If common production practice differs from a course rule, say so and name the course rule as a course rule. No teach-it-back exercises unless asked. Example that triggered this: pinning `create-vite@9.4.0`. Production teams scaffold with `@latest`, because it runs once. Pin what runs on every build or deploy.
 - The project folder sits under `InterviewPreparation`. In session 1, ask whether this is interview practice. If yes, offer a short exercise at the end of each stage: explain the stage in 60 seconds, as in an interview. It fits the course goal: explain and rebuild every part without the tutor.
 
 ## Session 1 plan
@@ -118,6 +120,11 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 
 ## Stage notes
 
+### Standing rule from D-007 (2026-11-26)
+- The account is moving to the paid plan. Before any step that could cause a charge credits don't pay for, say so first: taxes, a domain registration, anything after the credits run out (2027-06-01).
+- After task 0.4, check read-only, in every enabled region, that nothing is left from earlier work: EC2 instances, EBS volumes and snapshots, AMIs, Elastic IPs, Redshift clusters, Redshift Serverless workgroups and namespaces, and their snapshots, RDS and Aurora instances, clusters and snapshots, and NAT gateways.
+- Task 0.5 has two budgets: real usage with credits excluded ($3), and "what reaches the card" with credits included and a $0.01 alert.
+
 ### Stage 0. Account safety net (learner, in the console)
 - **Decision: the daily admin sign-in.**
   - IAM user with a console password, MFA, `AdministratorAccess` and `SignInLocalDevelopmentAccess`. On the laptop: `aws login`. Works on the free plan. Simple. No keys.
@@ -138,6 +145,7 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
   - Alternative: ESLint 10 + typescript-eslint + TypeScript 6.0.3. More common in older codebases.
   - A good interview point either way.
 - **Decision: exact versions** in `package.json` (`save-exact=true` in `.npmrc`), or ranges plus the lock file. `CLAUDE.md` asks for exact pins.
+- **Chosen 2026-11-27:** Node 24 (D-011), ESLint 10 + TypeScript 6.0.3 via `create-vite@9.4.0 --eslint` (D-012), exact versions (D-013), app in `app/` (D-014). Fix the template's `@types/node` 26 to 24.19.4. Make the versions exact before the first `npm install`, so the lock file is right from the start.
 - Router: React Router 8 in declarative mode (`BrowserRouter` from `react-router`).
 - Tests: Vitest 5, jsdom 31, Testing Library and jest-dom 8. 10 to 15 tests, most of them on the form.
 - Parts:

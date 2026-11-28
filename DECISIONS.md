@@ -22,10 +22,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 | Decision | When | Notes |
 |---|---|---|
 | Daily AWS sign-in: IAM user with `aws login`, or IAM Identity Center | Stage 0 | Identity Center is not available on the free plan |
-| Budget amount and alert levels | Stage 0 | The learner's limit is a couple of dollars a month (D-002) |
-| Node version, and how the laptop follows the pin | Stage 1 | |
-| Lint and TypeScript: oxlint with TypeScript 7, or ESLint with TypeScript 6 | Stage 1 | |
-| Exact versions in `package.json`, or ranges plus the lock file | Stage 1 | |
+| How the laptop follows the Node pin, and which exact 24.x to pin | Stage 2 | D-011 |
 | How GitHub settings are kept: UI, JSON with `gh api`, or Terraform | Stage 3 | |
 | How `prod` buckets are protected from destroy | Stage 5 | |
 | CloudFront price class: 100 (no India) or 200 (with India) | Stage 5 | The learner is in India |
@@ -50,6 +47,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - How to change it later: at stage 11, switch the WAF variable on for one day on `dev`. For a domain, buy one, upgrade the plan if AWS asks, and run stage 6 for real.
 
 ### D-002: Paid parts within a couple of dollars a month
+- Status: the "stay on the free plan" part is replaced by D-007 (upgrade). The WAF and domain parts still apply.
 - Date and stage: 2026-11-25, before session 1. The tutor wrote it from the learner's message. The learner checks it.
 - Decision:
   - Stay on the AWS free plan. On that plan AWS cannot charge the card. Anything above the always-free allowances is paid from credits.
@@ -94,3 +92,91 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Options we looked at: commit everything (chosen); keep the working notes (`TUTOR-NOTES.md`, `PROGRESS.md`, `INCIDENTS.md`) local only.
 - Why: an honest learning log that the learner can later use to teach someone else. Safe: the files hold no email address, password, key or account ID (checked before the first commit). They do mention the country, the budget and the credit balance, and the learner accepts that.
 - How to change it later: add the files to `.gitignore` and run `git rm --cached <file>`. Files already pushed stay in the Git history, so treat anything once pushed as public forever.
+
+### D-007: Upgrade the AWS account to the paid plan
+- Date and stage: 2026-11-26, stage 0. The learner decided. The tutor wrote this entry; the learner checks it.
+- Decision:
+  - Upgrade to the paid plan before the free plan ends on 2026-11-30. The credits (about $67) stay until 2027-06-01.
+  - First, close every other service in the account: the EC2 instance and Redshift, and anything left from the August RDS task. The tutor checks with read-only commands after task 0.4.
+  - Finish the course 1–2 days after 2026-11-29, then close the AWS account.
+  - The tutor flags anything that credits do not pay for, before the step that causes it.
+- Options we looked at: stay on the free plan and stop on 2026-11-29 (the account closes on 2026-11-30); upgrade now; decide on 2026-11-29.
+- Why: Recoverable: no hard deadline in the middle of a stage. Cost: the course uses about $1 a month of credits. The card is reached only by what credits do not pay for (see below), and two guards watch for it.
+- What credits do not pay for, in this course:
+  - Taxes on AWS usage. AWS's credit terms say credits are not applied to taxes. If the account is billed with GST, a small tax may reach the card. The first paid-plan bill will show it.
+  - A domain registration (stage 6). It is never paid by credits. The hosted zone ($0.50 a month) is paid by credits.
+  - Anything after the credits are used up or expire (2027-06-01), for example resources left running if the account is not closed.
+  - Not affected: every service this course builds (S3, CloudFront, CloudFront Functions, IAM, CloudWatch, SNS, WAF, ACM, Route 53 hosted zones, Budgets). None is on AWS's list of services that credits exclude. GitHub Actions is free in a public repository.
+- Guards:
+  - At upgrade: set the monthly spend limit to the minimum, $20. AWS's FAQ: "If your project reaches its spend limit, AWS will pause your project and stop its resources until the next month, unless you increase the spend limit." Notifications come at 50%, 75% and 90%. The FAQ does not say whether credits or taxes count towards it.
+  - Task 0.5: a budget that excludes credits ($3, real usage), and a budget that includes credits with a $0.01 alert (anything that reaches the card).
+- How to change it later: it cannot be undone. AWS: "you cannot downgrade your Paid plan to the Free plan."
+
+### D-008: No MFA on the daily admin user
+- Date and stage: 2026-11-26, stage 0. The learner decided. The tutor wrote this entry; the learner checks it.
+- Decision: the IAM user for daily work (`AdministratorAccess` and `SignInLocalDevelopmentAccess`) has a password but no MFA. The root user keeps its MFA.
+- Options we looked at: the same authenticator app or passkey as root; a passkey on the laptop (Windows Hello) or the phone, with no new app; no MFA (chosen).
+- Why: the learner does not want another MFA step for daily work.
+- The risk, in the five questions: Safe: the password alone protects full control of the account, and with `aws login` also the laptop's AWS access. A leaked or phished password means someone can read, delete or create anything. Cost: the $20 spend limit and the budgets limit the bill, but not the damage. Recoverable: root, which has MFA, can lock the user out.
+- What reduces it: a strong, unique password kept in a password manager; no access keys; the account is closed at the end of the course.
+- In a real company this would not pass a security review. MFA on every human sign-in is a standard rule, for example in the CIS AWS benchmark. Expect that as an interview question.
+- How to change it later: Security credentials → Assign MFA device, at any time.
+
+### D-009: A budget that emails when 80% of the credits are used
+- Status: replaced by D-010 on the same day. It was never created.
+- Date and stage: 2026-11-27, stage 0, task 0.5. The learner chose it. The tutor wrote this entry; the learner checks it.
+- What we found first: three old budgets (`shiptrack-*`, $1, $5, $10) show $0.00 used, although credits paid about $39 this month. They have no filter, and their credits setting is empty, so AWS uses the default: credits count as payment. While credits pay the bill, such a budget always sees about $0.
+- Decision: one cost budget, created with the CLI from a JSON file:
+  - Amount: the credits left on the day it is created (from `aws freetier get-account-plan-state`): $64 on 2026-11-27. The alert comes at $51.20 of usage.
+  - Period: custom, from 2026-11-27 to 2027-06-01, the day the credits expire. AWS deletes the budget after its end date.
+  - It counts usage before credits are subtracted (credits excluded), and without tax (credits never pay tax). That is the amount the credits pay.
+  - One email alert when actual usage passes 80% of the amount.
+- Options we looked at: the course plan ($3 a month of real usage, plus a $0.01 alert on money that reaches the card); a credits budget at 80% (chosen); the console's credit page only (it shows the balance, but sends no alert we choose).
+- Why: Cost: it warns before the credits run out, while there is time to delete things. Operable: one number to watch.
+- What it does not see: money that never touches credits, for example tax or a domain. So the learner also chose the $0.01 "reaches the card" budget (2026-11-27).
+- How to change it later: `aws budgets update-budget`, or delete it and create it again.
+
+### D-010: No new budgets
+- Date and stage: 2026-11-27, stage 0, task 0.5. The learner decided. The tutor wrote this entry; the learner checks it.
+- Context: the same day, the learner deleted the only thing that cost money (a web stack in eu-north-1, about $1.60 a day). A read-only sweep of all 17 regions found nothing else that costs money. The course will use about $1–2 of the $64 of credits, and the account closes around 2026-12-01.
+- Decision: create no new budgets. Keep the three old ones.
+- What still guards the bill:
+  - The three old budgets (`shiptrack-*`) count credits as payment, so they see only money that credits do not pay. Each sends one email when that money passes 100% of $1, $5 or $10 in a month. They were set up before 2026-09-30, so their email needs no new verification.
+  - The $20 monthly spend limit, set at the upgrade (D-007). AWS emails at 50%, 75% and 90% of it.
+- What we lose:
+  - Stage 0's proof that a budget alert email arrives. It was not seen.
+  - Any warning while credits pay for a forgotten resource. Credits would just go down, with no email.
+- Options we looked at: two budgets ($3 of real usage, and $0.01 that reaches the card); one budget at 80% of the credits (D-009); no new budgets (chosen).
+- Why: Cost and operable: nothing is left running, so the old budgets and the spend limit cover what matters for a few days. Safe: the guard on card money stays.
+- In a real company: a budget per account with credits excluded is a standard first step. Without one, a forgotten resource can burn credits for months, as the eu-north-1 stack did.
+- How to change it later: create a budget at any time (`aws budgets create-budget`, or the console). It is free.
+
+### D-011: Node 24
+- Date and stage: 2026-11-27, stage 1. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision: the app uses Node 24 ("Krypton", maintenance LTS, supported until 2028-04-30). The laptop keeps its Node 24.19.0. GitHub Actions supports Node 24, so CI will use the same line.
+- Options we looked at: Node 26 with the version manager fnm (the tutor's recommendation: Active LTS until April 2029, current security fixes); Node 24 (chosen).
+- Why: Fast: nothing to install, and every library we use supports it (Vite 8, React Router 8, Vitest 5 and jsdom 31 all need at least 24.15 on this line). Operable: one less tool.
+- Watch out: 24.19.0 is behind the newest 24.x on security fixes. `@types/node` must match the major version you run (24, not the template's 26). Otherwise TypeScript allows Node features your runtime does not have.
+- How to change it later: in stage 2 the pin file decides the version for CI. Changing it to 26 is one line plus a laptop install.
+
+### D-012: ESLint 10 with TypeScript 6
+- Date and stage: 2026-11-27, stage 1. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision: ESLint 10 with typescript-eslint, React Hooks and React Refresh rules, and TypeScript 6.0.3. create-vite 9.4.0 generates this with `--eslint`.
+- Options we looked at: oxlint with TypeScript 7 (the template's default, the tutor's recommendation: fast native tools); ESLint 10 with TypeScript 6 (chosen).
+- Why: Operable: it is the setup most existing company codebases run, so it is what the learner will meet at work and in interviews. The price: slower lint and type checks. TypeScript 6 is the last line before the native compiler.
+- Why not TypeScript 7 with ESLint: typescript-eslint 8.74 needs `typescript <6.1.0`. TypeScript 7.0 has no programmatic API yet (planned for 7.1), and typescript-eslint needs that API.
+- How to change it later: when typescript-eslint supports TypeScript 7, upgrade TypeScript in one pull request. Or move to oxlint (`create-vite` without `--eslint` shows its config).
+
+### D-013: Exact versions in package.json
+- Date and stage: 2026-11-27, stage 1. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision: every dependency in `package.json` has an exact version (`19.3.1`, not `^19.3.1`). `app/.npmrc` holds `save-exact=true`, so `npm install <package>` writes exact versions too.
+- Options we looked at: exact versions (chosen); ranges plus the lock file (npm's default).
+- Why: Safe: an upgrade is always a visible change in a pull request, never a side effect. Operable: anyone reading `package.json` sees the real version. The lock file still pins the dependencies of our dependencies.
+- How to change it later: delete the `.npmrc` line and use ranges again.
+
+### D-014: The app lives in `app/`
+- Date and stage: 2026-11-27, stage 1. The tutor chose it as a default. The learner checks it.
+- Decision: the React app goes in the `app/` folder, next to `infra/` (stages 4–8) and the course files at the root.
+- Options we looked at: the repository root; an `app/` folder (chosen).
+- Why: Operable: each part has its own folder, so CI can run app checks only when `app/` changes and Terraform plans only when `infra/` changes (stage 8). Safe: create-vite never touches the course files. The price: CI steps need `working-directory: app`.
+- How to change it later: `git mv` the files to the root and remove `working-directory` from the workflows.
