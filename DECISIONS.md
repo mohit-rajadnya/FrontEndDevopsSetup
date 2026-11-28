@@ -180,3 +180,18 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Options we looked at: the repository root; an `app/` folder (chosen).
 - Why: Operable: each part has its own folder, so CI can run app checks only when `app/` changes and Terraform plans only when `infra/` changes (stage 8). Safe: create-vite never touches the course files. The price: CI steps need `working-directory: app`.
 - How to change it later: `git mv` the files to the root and remove `working-directory` from the workflows.
+
+### D-015: Two plain files tell the app its version and its environment
+- Date and stage: 2026-11-28, stage 1, part 4. The tutor proposed it; `TUTOR-NOTES.md` asks for these file names to be planned in stage 1. The learner checks it.
+- Decision:
+  - `/build-info.json` holds `version` and `commit`. The build writes it (stage 9). It says which artifact this is.
+  - `/config.json` holds `environment`: `local`, `dev` or `prod`. The deploy job writes it (stage 10). It says where the artifact runs.
+  - `app/public/` holds local defaults for both (`0.0.0-local` and `local`), so the app runs on a laptop.
+  - When the app starts, it loads both files, checks the HTTP status, the content type and the shape, and shows a clear error screen if anything is wrong.
+- Options we looked at:
+  - Bake the version into the bundle with Vite's `define`. But curl cannot run JavaScript, so a smoke test could not read it.
+  - Let the deploy job write the version into `config.json`. But then the label comes from the deploy input, not from the artifact, so it could name a version that is not deployed.
+  - A build-info file made by the build, plus a config file made by the deploy job (chosen).
+- Why: Safe: the version comes from the artifact itself. Operable: the stage 10 smoke test and a person at 3 a.m. can both read the files with `curl`. Fast: no rebuild per environment (build once: lesson 11 in `DEVOPS-NOTES.md`).
+- Watch out: `vite build` copies the local defaults into `dist/`, so the artifact carries them until the pipeline writes the real files. If a step forgets, the site shows `local` or `0.0.0-local`. The stage 10 smoke test is what catches that.
+- How to change it later: rename both files in one pull request that changes the app, the build step and the deploy step together.

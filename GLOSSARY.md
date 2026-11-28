@@ -35,6 +35,8 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Build once, deploy many | Build each version one time, then deploy that same artifact to dev, then prod. Never rebuild for prod | 1 |
 | Promote | Move an artifact that passed in one environment, unchanged, to the next one (dev → prod) | 1 |
 | Runtime configuration | Settings an app reads when it starts, not when it is built, so one build works in every environment. Here: `config.json`, written by the deploy job | 1 |
+| Smoke test | A quick check right after a deploy: does the site answer, and does it report the expected version and environment? If not, the deploy has failed | 1 |
+| Content type | A response header (for example `Content-Type: application/json`) that says what kind of data the body holds. Servers set it from the file extension | 1 |
 | Bundle | The few large files a build tool makes by joining many small source files and removing what is not needed. The browser downloads a few files instead of hundreds | 1 |
 | Static files | Files a server sends exactly as they are: HTML, CSS, JavaScript and images. No program runs on the server to make them, so a storage bucket can serve them | 1 |
 | Edge location | A CloudFront site in a city, for example Mumbai. It keeps copies of your files close to the people who ask for them | 5 |

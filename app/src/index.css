@@ -68,3 +68,22 @@ button {
     color: #ff7b72;
   }
 }
+
+.status-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.status-list dt {
+  font-weight: 700;
+}
+
+.status-list dd {
+  margin: 0;
+}
+
+.status-list dd,
+.error-detail {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
