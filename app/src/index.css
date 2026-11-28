@@ -43,3 +43,28 @@ body {
   margin: 0 auto;
   padding: 1rem;
 }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.field input,
+.field textarea,
+button {
+  font: inherit;
+  padding: 0.5rem;
+}
+
+.field-error {
+  margin: 0;
+  color: #cf222e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .field-error {
+    color: #ff7b72;
+  }
+}

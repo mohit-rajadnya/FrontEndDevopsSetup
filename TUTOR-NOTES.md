@@ -146,6 +146,7 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
   - A good interview point either way.
 - **Decision: exact versions** in `package.json` (`save-exact=true` in `.npmrc`), or ranges plus the lock file. `CLAUDE.md` asks for exact pins.
 - **Chosen 2026-11-27:** Node 24 (D-011), ESLint 10 + TypeScript 6.0.3 via `create-vite@9.4.0 --eslint` (D-012), exact versions (D-013), app in `app/` (D-014). Fix the template's `@types/node` 26 to 24.19.4. Make the versions exact before the first `npm install`, so the lock file is right from the start.
+- **2026-11-28:** the learner asked whether a DevOps engineer needs to know app internals. The answer given: no for the React code, yes for the app's contract with the pipeline (build commands, what the build produces, where config comes from, how URLs work, how to see the running version), plus the three-request chain (`index.html` → hashed JS and CSS → `/config.json`). For Parts 3–5: go light on React, and spend the words on config loading and on tests as CI gates.
 - Router: React Router 8 in declarative mode (`BrowserRouter` from `react-router`).
 - Tests: Vitest 5, jsdom 31, Testing Library and jest-dom 8. 10 to 15 tests, most of them on the form.
 - Parts:
