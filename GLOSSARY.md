@@ -26,8 +26,8 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | `.gitattributes` | A file in the repository that tells Git how to treat files, for example "always LF". It wins over each person's own Git settings | setup |
 | `.gitignore` | A file that lists what Git must never track, such as installed packages, build output and secrets | setup |
 | Noreply email | An address GitHub gives you (`ID+username@users.noreply.github.com`) to put in your commits, so your real email stays private | setup |
-| Terraform | A tool that creates and changes cloud resources from text files. You describe what should exist; Terraform works out the steps | 4 |
-| Terraform state | Terraform's record of what it has created: which real resource belongs to which part of your code. It can contain secrets, so it never goes into Git | 4 |
+| Terraform | A tool that creates and changes resources (in AWS, GitHub and many other platforms) from text files. You describe what should exist; Terraform works out the steps | 3 |
+| Terraform state | Terraform's record of what it manages: which real resource belongs to which part of your code. Terraform only knows what is in its state. It can contain secrets, so it never goes into Git | 3 |
 | Vite | A build tool for web front-ends. While you code, it runs the app on your laptop and updates the page when you save. For a release, it turns the source code into plain static files in `dist/`. It removes TypeScript types without checking them; `tsc` does the checking. `create-vite` is a separate small tool that only creates a new project, once | 1 |
 | Dev server | A small web server on your laptop (Vite's runs at `http://localhost:5173`) that shows the app while you code. Only for development; real visitors never use it | 1 |
 | Server-side rendering (SSR) | A server builds the HTML for each visitor, on every request, so a program must run all the time. The opposite of a static site, where the HTML is built once, at build time, and a bucket can serve it. Next.js is the best-known React framework that does it | 1 |
@@ -42,6 +42,35 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | CI (continuous integration) | Every change is checked automatically (install, lint, types, tests, build) on a clean machine before it is merged | 2 |
 | Version manager | A tool, such as fnm or nvm, that installs several Node versions side by side and switches to the one a project's pin file asks for | 2 |
 | `.nvmrc` | A one-line file that names the Node version for a project. fnm, nvm and GitHub's setup-node all read it | 2 |
+| Workflow (GitHub Actions) | A YAML file in `.github/workflows/` that says when to run (its triggers) and what to run (its jobs) | 2 |
+| Job | A list of steps that runs on one fresh machine. Jobs run in parallel unless one `needs` another | 2 |
+| Runner | The machine that runs a job. A GitHub-hosted runner is a fresh virtual machine, destroyed when the job ends | 2 |
+| Concurrency group | A name for workflow runs. Only one run with that name can be in progress at a time | 2 |
+| Squash merge | Merging a pull request as one new commit on `main`, made from all of its commits. A merge commit keeps them all instead | 2 |
 | Edge location | A CloudFront site in a city, for example Mumbai. It keeps copies of your files close to the people who ask for them | 5 |
-| Provider (Terraform) | Terraform's connection to one cloud account in one region. A second provider with a name (an alias) lets one project use two regions | 4 |
+| Provider (Terraform) | A plugin that lets Terraform manage one platform, such as GitHub or AWS. Its settings say which account to use (and, for AWS, which region). A second AWS provider with a name (an alias) lets one project use two regions | 3 |
+| Ruleset (GitHub) | A named set of rules for branches or tags, for example "changes to `main` only by pull request, and `ci-success` must pass". Admins must follow it too, unless they are on its bypass list | 3 |
+| Required status check | A check, such as `ci-success`, that must pass before a pull request can merge. It can be tied to one app, so a status with the same name from anywhere else does not count | 3 |
+| Bypass list | The people, roles or apps allowed to skip a ruleset. Ours is empty | 3 |
+| Merge queue | GitHub tests each pull request combined with `main` and the pull requests ahead of it, and merges only when that passes. Only for repositories owned by an organization | 3 |
+| CODEOWNERS | A file that names who must review changes to which paths, for example the platform team for `infra/` | 3 |
+| Settings as code | Keeping a system's settings in files in Git and applying them with a tool, instead of clicking. Changes get review, a preview and history | 3 |
+| Drift | A difference between what the code says and what really exists, usually because someone changed it by hand. `terraform plan` shows it | 3 |
+| Version constraint (Terraform) | The versions of Terraform or of a provider a folder accepts. `"6.13.0"` means exactly that version; `"~> 6.13"` means any 6.x from 6.13 | 3 |
+| Lock file (`.terraform.lock.hcl`) | Records the exact provider versions and their checksums, so every machine downloads the same, untampered plugin. Commit it | 3 |
+| `terraform init` | Prepares a folder: downloads the providers into `.terraform/` and writes the lock file. Changes nothing outside the folder | 3 |
+| `terraform plan` | A dry run. Compares the code with the state and the real resources, and lists the exact creates (`+`), changes (`~`), destroys (`-`) and imports. Changes nothing. It does not check whether the platform will accept a change | 3 |
+| `terraform apply` | Makes the changes a plan lists, after you type `yes`. With a saved plan (`plan -out=file`, then `apply file`) it does exactly what was reviewed | 3 |
+| HCL | The language of `.tf` files: blocks with a type and names, holding `key = value` lines. All `.tf` files in one folder are read together | 3 |
+| Resource (Terraform) | A `resource "type" "name"` block: one real thing that Terraform creates and manages. Other blocks refer to it as `type.name.attribute` | 3 |
+| Data source | A `data` block: reads something that already exists, without managing it (for example the current AWS account ID) | 3 |
+| Module | A folder of `.tf` files that is used like a function, with inputs (variables) and outputs. Stage 5's site module is one | 3 |
+| Output (Terraform) | An `output` block: a value Terraform prints after `apply`, and that other code can read | 3 |
+| Replace (`-/+`) | In a plan: Terraform must destroy the resource and create a new one, because a setting can't be changed in place. For a bucket or a database it can mean data loss, so stop and read | 3 |
+| SHA pinning (actions) | Writing `uses: owner/action@<full commit SHA>` instead of a tag like `@v7`. A tag can be moved to different code; a commit SHA can't. GitHub can require it for every action | 3 |
+| Supply-chain attack | An attack through something you depend on (an action, a package) rather than your own code. Example: in March 2025 the tags of `tj-actions/changed-files` were moved to code that printed CI secrets into logs | 3 |
+| Fork pull request | A pull request from someone's copy (fork) of the repo. Its workflows run code that person wrote, so GitHub can hold them until a maintainer approves | 3 |
+| Root module | The folder you run Terraform in. All its `.tf` files are read together, and it has its own state. Ours: `infra/github/` | 3 |
+| Import block | Tells Terraform that a resource already exists, so it adds it to the state instead of creating a new one. The plan shows the import before anything happens | 3 |
+| `prevent_destroy` | A `lifecycle` setting: any plan that would destroy this resource fails. It does not help if the whole resource block is deleted | 3 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |

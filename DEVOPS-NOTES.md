@@ -35,6 +35,7 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Does the paid plan just mean adding a card?* Credits are still used first. The card pays only what credits don't cover: tax, a domain registration, anything after the credits end.
 - *Why did the old budgets show $0.00 while $39 was used?* They included credits. An empty setting means AWS's default, which is "include".
 - *Why not put an AWS access key in GitHub secrets?* It never expires. Anyone who gets it can use it until someone deletes it.
+- *After the upgrade, will I pay something?* Usage is billed, but credits pay it. Credits never pay tax, so with GST (18%) a few cents can reach the card. The first bill shows whether GST is worked out before or after credits.
 
 ---
 
@@ -155,3 +156,116 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Whose commits are the action SHAs?* The actions' own repositories. `git ls-remote <repo> refs/tags/<tag>` shows where a tag points.
 - *How was v7 chosen?* It is the latest stable release. Its release notes were read, and it is months old, not days.
 - *What happens without `cache-dependency-path`?* "Set up Node" fails, because it looks for the lock file at the repo root. No later step runs.
+- *What does setup-node do?* It puts Node from `.nvmrc` on PATH, using the runner's preinstalled copy if there is one. It restores `~/.npm` by a hash of the lock file, and saves it at the end, only if the job succeeded.
+
+### Part 4: `ci-success`
+
+**Worked on:** a last job that passes only when every other job passed. It is the one check that stage 3 makes required.
+
+**Know:**
+- Require one summary job, not each job by name. Then adding or renaming a job does not change the rule.
+- Give it `if: always()`. Otherwise it is skipped when a job it needs fails, and a skipped required check counts as passing.
+- Pass only on `success`, so any other result fails. Pass values into scripts through `env:`, not as `${{ }}` inside the script. That habit prevents script injection.
+- Each job runs on its own machine. A job without checkout has no repo files, so set `defaults.run.working-directory` per job, not for the whole workflow.
+
+**Questions:**
+- *What happens without `if: always()`?* `ci-success` is skipped, which counts as passing, so a red pull request could be merged.
+- *What do the two timeouts limit?* Each one limits only its own job's running time. `checks` gets 10 minutes for all its steps together. `ci-success` gets 2 minutes for itself, and the time it waits on `needs` doesn't count. A timed-out job is not `success`, so `ci-success` fails.
+- *What is `${{ }}`?* GitHub's expressions. GitHub replaces them with values before the step runs.
+- *How does `env:` prevent script injection?* With `${{ }}` inside `run:`, the value is pasted into the script first, and then bash reads it as code. With `env:`, bash reads the script first and only then fills in `"$VAR"`. A filled-in value is never read as code. It is the same idea as a parameterized SQL query.
+- *What is `|` in `run: |`?* It is YAML, not the shell: the indented lines below form one block, with the line breaks kept. GitHub runs that block with `bash -e`, which stops at the first failing command.
+
+### Part 5: The proof
+
+**Worked on:** a workflow error went red on `main` (no `cache-dependency-path`), and a failing test went red on PR #1. Both went green after the fix, and the fix was merged.
+
+**Know:**
+- For `pull_request`, GitHub runs the workflow from the pull request's merge commit, so a pull request can add or change CI and test itself. Scheduled and manual runs use the copy on `main`.
+- Pull requests from forks run with a read-only token and no secrets. `pull_request_target` runs with secrets, so never run a fork's code there.
+- A direct push to `main` skips review and CI before the merge. A red `main` turns every open pull request red, because pull requests are tested merged with `main`. Fix forward or revert quickly. Stage 3 blocks direct pushes.
+- Caches belong to a branch. The same cache was saved twice, once for the pull request and once for `main`, and the copy on `main` serves every pull request. setup-node saves the cache only when the job succeeds.
+- Each job takes about 20 seconds, far below the 5-minute target.
+
+**Questions:**
+- *How can a workflow that is not on `main` run?* A `pull_request` run uses the workflow from the pull request's merge commit.
+- *Who owns CI workflows, the dev team or DevOps?* Usually the dev team owns its repo's workflows. Platform or DevOps owns the shared layer: reusable workflows, runners, organization rules, AWS access, security scanning and deploys. Either way, a DevOps engineer must be able to design and review CI.
+- *What is a merge queue?* Clicking Merge queues the pull request. GitHub tests it combined with `main` and the pull requests ahead of it (`on: merge_group`), and merges only when that is green. Teams pair it with affected-only tests on each push.
+- *Can a stranger's fork pull request reach AWS in stage 7?* There are no stored keys, and a fork's run gets no secrets and a read-only token (documented). GitHub's docs don't say whether it can get an OIDC token, so don't rely on that alone: require approval for all external contributors (stage 3) and test it in stage 7.
+
+## Stage 3: Make CI required
+
+### Part 1: Where the GitHub settings live
+
+**Worked on:** checked GitHub's plan limits and the repo's current settings, then chose Terraform's GitHub provider for the settings (D-018).
+
+**Know:**
+- Rulesets work in public repositories on GitHub Free. Private ones need a paid plan. A merge queue needs a repository owned by an organization.
+- With no rule, anyone with write access can push or force-push to `main`, skipping review and CI.
+- Tie a required check to one app (GitHub Actions is app `15368`), so a status with the same name from anything else does not count.
+- In companies, a platform team sets organization-level rulesets as code (Terraform's GitHub provider or safe-settings), applied from CI with a GitHub App token. Repo admins cannot weaken them.
+- Settings as code gives review (pull request), a preview (`terraform plan`), drift detection and recovery (`apply` again). Providers lag behind new features: fill a gap with one small API call, written down next to the code.
+- `terraform destroy` on a Terraform-managed repository deletes the repository. Guard it with `archive_on_destroy` and `prevent_destroy`.
+
+**Questions:**
+- *Is JSON + `gh api` weaker than Terraform in an interview?* Somewhat: it has no preview and no drift detection, and those are the usual follow-up questions. Terraform's GitHub provider is the recognised pattern.
+- *Can we require an approval from an admin or owner?* Not usefully alone: GitHub never counts the author's own approval. Keep 0 approvals as a variable. Teams use 1–2 approvals plus CODEOWNERS. A solo approval works for deployments (stage 7, `prod`).
+
+### Part 2: The repository in Terraform, and its merge settings
+
+**Worked on:** pinned Terraform and the GitHub provider, adopted the existing repository with an import that changes nothing, then set squash-only merges (D-019).
+
+**Know:**
+- Terraform knows only two things: the code and its state. It never looks at the folder or the Git repo it runs in. Each root module (the folder you run it in) has its own state.
+- Pin exact versions. Commit `.terraform.lock.hcl` with Windows and Linux checksums, so CI downloads the same verified plugin.
+- Never let a default pick the account. Without `owner`, the provider silently uses `GITHUB_OWNER` or the token's account.
+- Adopt what already exists with an `import` block. First a change-nothing step, then the real changes, so a reviewer can tell adoption from change. Without the import, Terraform plans a create: GitHub refuses a second repo with the same name, but a CloudFront distribution would simply be duplicated.
+- Read every line of the first plan after an import. Settings with no provider default (`has_issues`) switch off if you leave them out.
+- `plan -generate-config-out=file.tf` writes the config for an import (still "experimental"). Cut it down to the settings you mean.
+- `prevent_destroy` stops destroy plans, but it disappears if the block is deleted. `archive_on_destroy` is kept in state and still archives. A token without the `delete_repo` scope can't delete a repo at all.
+- A plan can pass and the apply still fail: the plan doesn't ask the platform whether a change is allowed. The plan counts resources, not settings.
+- Squash only: one commit per PR on `main`, so one revert undoes one change. After a squash, `git branch -d` says "not fully merged": use `-D`.
+
+**Questions:**
+- *Who writes the HCL: by hand, or generated?* By hand for new resources (provider docs, modules). Imports are generated, then cut down. The real skill is reading the plan.
+- *How is `gh` logged in?* `gh auth login` once (browser). The token sits in Windows Credential Manager, and the provider borrows it with `gh auth token`. `git push` uses Git Credential Manager instead.
+- *Does squash make one commit titled with the PR title?* Yes, with `PR_TITLE`. GitHub adds ` (#N)`. The body is the PR description (`PR_BODY`).
+- *Why Terraform and not a workflow?* A workflow is where code runs; Terraform describes the settings (plan, drift). Teams run Terraform from a pipeline in a separate admin repo with a GitHub App token. `GITHUB_TOKEN` can't change admin settings, and a repo shouldn't be able to loosen its own rules.
+- *What is `terraform plan` for?* A dry run: it compares the code with the real settings and lists the exact changes, without changing anything. Used for PR review (stage 8), drift checks, and catching surprises before `apply`.
+
+### Part 3: The ruleset on `main`
+
+**Worked on:** a ruleset (`protect-main`). `main` takes changes only through pull requests, with no force pushes and no deletion. `ci-success` from GitHub Actions must pass on an up-to-date branch. Nobody can bypass it. Approvals are a variable (0).
+
+**Know:**
+- Rulesets bind admins too. Only the bypass list can skip them; classic branch protection lets admins skip by default.
+- Target `~DEFAULT_BRANCH`, so renaming the branch can't leave it unprotected.
+- Require one summary check (`ci-success`), not each job. Adding jobs then never touches the ruleset.
+- Pin the required check to an app (`integration_id`; GitHub Actions is `15368`). Otherwise anyone with write access can fake it through the statuses API.
+- Strict: the branch must contain the latest `main` before merging. It costs a re-run when `main` moves. A merge queue does the same at scale (organization repos only).
+- A required check that never reports blocks every merge ("Expected — Waiting for status to be reported"). Never path-filter the workflow behind it. Skip jobs inside it with `if:` instead, because a skipped job counts as passed.
+- Refer to other resources (`github_repository.this.name`) instead of copying their values. The reference tells Terraform what to do first.
+- When approvals go above 0, also turn on `dismiss_stale_reviews_on_push` and add CODEOWNERS.
+
+**Questions:**
+- *What do the three merge options do, and what if two are on?* Squash: one new commit. Merge commit: every commit plus a joining commit. Rebase: each commit copied onto `main`. With two or more on, the merge button gets a dropdown and history gets mixed.
+- *A plain string instead of the reference: does it work?* Yes, and the plan is the same. But Terraform loses the order (repo first, then ruleset), so a fresh setup can fail.
+- *Is Terraform for GitHub settings really the industry standard? Is JSON + `gh api` fine in interviews?* Terraform is the standard for cloud infrastructure. For GitHub settings, companies vary: the UI (often org-wide rulesets), or Terraform or `safe-settings` in platform teams; JSON scripts are rare. Interviews test the what and the why: PR-only `main`, a required check pinned to Actions, no bypass, reviewed changes.
+- *Where does `integration_id` come from?* GitHub Actions is a GitHub App. Its ID (`15368`) shows in any check run (`gh api repos/<owner>/<repo>/commits/main/check-runs`).
+- *With strict, do I rebase on `main` before merging?* Yes, or click "Update branch". The branch must contain `main`'s latest commit; CI runs again, then you can merge. With squash, either way gives one clean commit.
+- *Does a DevOps engineer know `15368` by heart?* No. The ruleset UI fills it in when you pick "GitHub Actions" as the source, or you read it from any check run. It decides whose report counts, not what runs. Any workflow runs as that app, so teams also guard `.github/workflows/` with CODEOWNERS.
+- *Terraform basics?* Code (`.tf`) is what you want, state is Terraform's notebook, `plan` shows the difference, `apply` makes it real. Providers let it manage anything with an API (AWS, GitHub). In a plan, watch for `-/+` (replace).
+- *Where is `integration_id` in the GitHub UI?* Nowhere as a number. The UI shows the source app's name ("GitHub Actions") next to the check. The number is only in the API: check runs (`app.id`) or the ruleset itself.
+
+### Part 4: Actions settings
+
+**Worked on:** made SHA-pinned actions required (Terraform) and prepared approval for every outside contributor's fork PR (one `gh api` command, a provider gap).
+
+**Know:**
+- A tag (`@v7`) can be moved to other code; a full commit SHA can't. Requiring SHA pins blocks a whole class of supply-chain attacks (`tj-actions/changed-files`, March 2025).
+- With pinning required, an unpinned `uses:` fails its job before any step runs. Then `ci-success` fails and the ruleset blocks the merge. Every new action must be pinned.
+- Some Terraform resources are groups of settings, not objects. They need no import: "create" just writes the settings.
+- A fork PR's workflow runs code its author wrote. "Approval for all external contributors" holds it until a maintainer clicks "Approve and run".
+- Fill a provider gap with one API call written next to the code, and accept that `plan` can't see drift on it.
+
+**Questions:**
+- *A VS Code extension for `.tf` files?* HashiCorp Terraform (`hashicorp.terraform`): colours, hover docs from the provider, completion, format on save.

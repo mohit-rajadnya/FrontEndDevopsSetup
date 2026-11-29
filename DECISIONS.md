@@ -22,7 +22,6 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 | Decision | When | Notes |
 |---|---|---|
 | Daily AWS sign-in: IAM user with `aws login`, or IAM Identity Center | Stage 0 | Identity Center is not available on the free plan |
-| How GitHub settings are kept: UI, JSON with `gh api`, or Terraform | Stage 3 | |
 | How `prod` buckets are protected from destroy | Stage 5 | |
 | CloudFront price class: 100 (no India) or 200 (with India) | Stage 5 | The learner is in India |
 | Domain: a cheap domain from another registrar, or theory | Stage 6 | D-002 |
@@ -205,3 +204,45 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Why: Safe: the laptop moves from 24.19.0 to 24.22.3, which has the latest security fixes. Recoverable and operable: a build is repeatable. A red run means your change broke it, not a quiet Node update, and one file says which Node each commit used. Fast: a Node bump is a one-line pull request, and CI tests it before the merge. This is what most teams do: `.nvmrc` plus nvm, fnm, Volta or mise.
 - Watch out: this reverses the "nothing to install" part of D-011. Node 24 itself stays. The file lives in `app/`, next to `package.json`, because it belongs to the app. Terraform pins its own version in `infra/` (stage 4).
 - How to change it later: edit the one line in a pull request, for example to `24.23.0`, or to `26.x.y` together with `@types/node` (D-011). Stage 13 can open these pull requests automatically.
+
+### D-017: The shape of the CI workflow
+- Date and stage: 2026-11-29, stage 2. The tutor wrote it piece by piece (fast pace). The learner reviewed each piece and checks this entry.
+- Decision: one workflow, `.github/workflows/ci.yml`:
+  - Triggers: every pull request, and every push to `main`.
+  - Token: `contents: read` only.
+  - Concurrency: a newer push cancels the older run of the same pull request. Runs on `main` are never cancelled.
+  - One `checks` job: `npm ci`, then lint, type check, test and build, cheapest first. Runner `ubuntu-26.04`, a 10-minute timeout, and actions pinned by commit SHA.
+  - A last job, `ci-success`, with `if: always()`. It passes only when every job in its `needs` succeeded. It is the one check that stage 3 requires.
+- Options we looked at:
+  - Pull requests only (the course spec). Then `main` is never checked again after a merge, and every new pull request starts with an empty cache.
+  - Parallel jobs for lint, type check, test and build. All results arrive at once, but every job pays again for checkout, Node and install. At this size one job is faster. Split it when the run gets slow.
+  - Requiring each job by name in stage 3 instead of `ci-success`. Every new or renamed job would then need a rule change.
+- Why: Fast: about 20 seconds per job, using the cache saved on `main`. Safe: a read-only token, SHA-pinned actions, and a red job always blocks (`if: always()`). Operable: the step that failed tells you whether the workflow or the code is at fault.
+- How to change it later: add a job and list it in `ci-success`'s `needs`. Split `checks` into parallel jobs when the run gets slow.
+
+### D-018: GitHub settings as code, with Terraform's GitHub provider
+- Date and stage: 2026-11-29, stage 3, part 1. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision:
+  - The repository's GitHub settings live in Terraform, in `infra/github/`, with the `integrations/github` provider (6.13.0): the ruleset on `main`, the merge settings (on the `github_repository` resource) and SHA pinning for Actions.
+  - Applied from the laptop. The provider uses the GitHub CLI's login (`gh auth token`), so no token is stored anywhere.
+  - The provider has no resource for the fork pull request approval setting, so that one is applied with a single `gh api` command, written down next to the code.
+  - State: a local file (Git ignores it) until stage 4, which moves it into the S3 state bucket.
+  - The repository resource gets `archive_on_destroy = true` and `prevent_destroy`, because destroying it would delete the repository.
+- Options we looked at:
+  - (a) The UI only. Quick, but no one reviews a change and nothing records it.
+  - (b) JSON files in the repo, applied with `gh api`. Reviewed in a pull request and no stored token, but no preview of a change and no drift detection.
+  - (c) Terraform's GitHub provider (chosen).
+- Why: Operable: `terraform plan` previews every change, and shows drift when someone changes a setting in the UI. Recoverable: `terraform apply` puts the settings back. Safe: every change goes through a pull request, and no token is stored. It is the pattern production teams use, usually run from CI with a GitHub App token and often at organization level. It reuses the Terraform skills of stages 4–8. The learner also chose it because interviewers recognise it.
+- The price: Terraform starts one stage early (about one extra hour). One setting stays outside Terraform. Applies are manual, so drift shows only when someone runs `plan`.
+- How to change it later: take the resources out of Terraform without destroying them (a `removed` block, or `terraform state rm`), then use the UI. Or run the apply from a pipeline with a GitHub App token.
+
+### D-019: Squash merges only
+- Date and stage: 2026-11-29, stage 3, piece 2b. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision: pull requests merge into `main` only by squash. The squash commit's title is the PR title (GitHub adds ` (#N)`), and its body is the PR description. GitHub deletes the branch after the merge. Set in `infra/github/repository.tf`.
+- Options we looked at:
+  - Squash only (chosen).
+  - Merge commits (GitHub's default; PR #1 used one): every branch commit plus a merge commit. History becomes a graph, and undoing a merge needs `git revert -m 1`.
+  - Rebase merges: a straight history that keeps every branch commit, but each of those commits lands on `main` without having passed CI on its own.
+- Why: Recoverable: one commit per change, so one `git revert` undoes one pull request. Operable: `git log` on `main` reads as a list of reviewed changes with their PR numbers, and `git bisect` only stops on commits that passed CI. Safe: what lands on `main` is exactly what the pull request tested (with the ruleset's up-to-date rule, piece 3). It is a common default in production teams.
+- The price: the branch's own commits are not on `main`; they stay in the pull request. Locally, `git branch -d` says "not fully merged" after a squash, so use `git branch -D` once the pull request shows as merged. Stacked pull requests are harder.
+- How to change it later: set `allow_merge_commit` or `allow_rebase_merge` to `true` in `repository.tf`, then plan and apply.
