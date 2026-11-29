@@ -23,6 +23,8 @@ Your shell is Windows PowerShell 5.1. Git Bash is installed too, and it is the d
 
 VS Code extensions found: Prettier and Claude Code. Useful later: HashiCorp Terraform (`hashicorp.terraform`) and GitHub Actions (`github.vscode-github-actions`).
 
+**2026-11-29 (stage 3):** VS Code is 1.148.0. The learner installed `hashicorp.terraform` 2.40.1 (colours, hover docs from the provider, completion, format on save).
+
 ## 2. Install the missing tools (you run these)
 
 Open PowerShell. Run one line at a time.

@@ -143,6 +143,9 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
     - Not found: whether AWS warns by email before the free plan ends.
   - Paid plan: all services.
   - Joining AWS Organizations upgrades a free-plan account to paid automatically.
+  - **Read from this account on 2026-11-29** (`aws freetier get-account-plan-state --region us-east-1`): plan `FREE` and `ACTIVE`, credits $63.5972, `accountPlanExpirationDate` 2026-12-01T18:29:13Z, which is Tue 1 Dec, 11:59 pm India time. That is later than the 2026-11-30 assumed earlier.
+  - **Upgrading as the IAM admin:** the console blocked `mohit-admin`, although `aws iam simulate-principal-policy` says `freetier:UpgradeAccountPlan` is allowed. The probable cause is the account setting "IAM user and role access to Billing information": it is off by default, only root can turn it on, and until then no IAM identity can use the Billing console. The learner did not share the exact message, so this is not confirmed.
+  - **Redshift on the free plan:** Redshift and Redshift Serverless calls return `OptInRequired` or `SubscriptionRequiredException` ("needs a subscription for the service") in every region, so no Redshift resource can exist.
 - **What the free plan supports** (checked 2026-11-25): S3, CloudFront (but not Lambda@Edge), WAF (but not Shield), Route 53 (domain registration is not mentioned), ACM (but not exportable certificates), IAM, CloudWatch and CloudWatch Logs, SNS, Budgets and CloudTrail. Multi-Region and cross-Region features are not supported. Free-plan accounts "only have Always Free offerings active"; other usage is paid from credits. Credits cannot pay for a domain.
 - **`aws login`.** The AWS CLI can use your console sign-in to get short-term credentials. No access keys. The CLI refreshes them for up to 12 hours. An IAM user needs the managed policy `SignInLocalDevelopmentAccess`. They are cached in `~/.aws/login/cache`.
 - **IAM Identity Center and AWS Organizations** are on AWS's list of services not supported on the free plan, "unless you Activate advanced AWS features". On the paid plan, Identity Center needs Organizations for AWS account access.
@@ -164,7 +167,18 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 
 ## 8. GitHub plan limits and behaviour
 
-Checked now. Check again before stages 3 and 7, as `CLAUDE.md` asks.
+First checked on 2026-11-24. Checked again for stage 3 on **2026-11-29** (the block below). Check again before stage 7, as `CLAUDE.md` asks.
+
+**Stage 3 re-check, 2026-11-29** (GitHub Docs: about rulesets, available rules, managing a merge queue, troubleshooting required status checks; REST pages for rules, Actions permissions and repositories):
+- **Rulesets:** available in public repositories on GitHub Free (docs wording, via search). The rulesets API answers `[]` for this repo, not an upgrade error.
+- **Merge queue:** "available in any public repository owned by an organization, or in private repositories owned by organizations using GitHub Enterprise Cloud." Not for a repo owned by a personal account, so stage 3 uses "require branches to be up to date" instead.
+- **Required checks:** a check passes when it is `success`, `skipped` or `neutral`. A job skipped by `if:` reports success. A workflow skipped by a path, branch or commit-message filter leaves its checks "Pending" ("Waiting for status to be reported"), and the merge stays blocked. Checks from `workflow_dispatch` runs never count. A rule can pin a check to one app with `integration_id`; then a status with the same name from anyone else does not count. GitHub Actions' app id is `15368` (read from this repo's check runs).
+- **Admins:** classic branch protection: "By default, the restrictions of a branch protection rule don't apply to people with admin permissions to the repository." Rulesets: only the bypass list bypasses (2026-11-24 check; today's pages did not restate it; the stage 3 proof confirms it).
+- **REST shapes:** `POST /repos/{owner}/{repo}/rulesets`, later `PUT .../rulesets/{id}`. Fields: `name`, `target` (`branch`, `tag`, `push`), `enforcement` (`active`, `disabled`; `evaluate` is Enterprise only), `bypass_actors`, `conditions.ref_name.include` (`~DEFAULT_BRANCH`, `~ALL`), `rules`. `pull_request` requires all five of `required_approving_review_count` (0–10), `dismiss_stale_reviews_on_push`, `require_code_owner_review`, `require_last_push_approval`, `required_review_thread_resolution`; `allowed_merge_methods` (`merge`, `squash`, `rebase`) is optional. `required_status_checks` requires `strict_required_status_checks_policy` and `required_status_checks` (`context`, optional `integration_id`). Block force pushes is `non_fast_forward`; restrict deletions is `deletion`.
+- `PUT /repos/{owner}/{repo}/actions/permissions`: `enabled` (required), `allowed_actions` (`all`, `local_only`, `selected`), `sha_pinning_required`. When it is on, every action must be pinned to a full commit SHA, GitHub's own included. Reusable workflows can still use a tag.
+- `PUT /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval`: `approval_policy` is `first_time_contributors_new_to_github`, `first_time_contributors` or `all_external_contributors`.
+- `PATCH /repos/{owner}/{repo}`: `allow_squash_merge`, `allow_merge_commit`, `allow_rebase_merge` (default true); `allow_auto_merge`, `delete_branch_on_merge`, `allow_update_branch` (default false). `squash_merge_commit_title` (`PR_TITLE`, `COMMIT_OR_PR_TITLE`) is required when `squash_merge_commit_message` (`PR_BODY`, `COMMIT_MESSAGES`, `BLANK`) is set. `use_squash_pr_title_as_default` is closing down.
+- **This repo on 2026-11-29:** no ruleset and no classic protection. All three merge methods on, auto-delete off, `allow_update_branch` off, `sha_pinning_required: false`, fork PR approval `first_time_contributors`, default token `read`. The `gh` login has the scopes `repo`, `workflow`, `read:org` and `gist`.
 
 - **Rulesets** are available in public repositories on GitHub Free. Repository admins are not exempt unless they are on the ruleset's bypass list.
 - **Environments** on GitHub Free work in public repositories only.
@@ -181,6 +195,11 @@ Checked now. Check again before stages 3 and 7, as `CLAUDE.md` asks.
     - a refused login shows the real subject in CloudTrail, in the `AssumeRoleWithWebIdentity` event.
   - Most tutorials show the old `repo:OWNER/REPO:...` form. It will not match a new repository.
 - **OIDC audience for AWS:** `sts.amazonaws.com`. `configure-aws-credentials` sets it.
+- **Pull requests from forks (checked 2026-11-29, GitHub docs: "Events that trigger workflows" and "Managing GitHub Actions settings for a repository"):**
+  - "With the exception of `GITHUB_TOKEN`, secrets are not passed to the runner when a workflow is triggered from a forked repository."
+  - "The `GITHUB_TOKEN` has read-only permissions in pull requests from forked repositories."
+  - "By default, all first-time contributors require approval to run workflows." The setting is in Settings → Actions → General. Its options: first-time contributors who are new to GitHub; first-time contributors; all external contributors. With either first-time option, anyone who has had one commit or pull request merged no longer needs approval.
+  - **Not stated anywhere in the docs we read:** whether a fork's `pull_request` run can request an OIDC token (`id-token: write`). The OIDC pages don't mention forks. The workflow-syntax page says fork runs have "any write permissions" changed to read only, but `id-token` has only `write` or `none`. Treat it as unverified. See `TUTOR-NOTES.md`, stage 7.
 
 ## 9. Still to check, at the stage that needs it
 
@@ -216,7 +235,9 @@ Checked now. Check again before stages 3 and 7, as `CLAUDE.md` asks.
 - Free plan services: https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html and https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/tracking-free-tier-usage.html
 - CloudWatch pricing: https://aws.amazon.com/cloudwatch/pricing/
 - `aws login`: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html
-- GitHub rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
+- GitHub rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets and .../managing-rulesets/available-rules-for-rulesets
+- GitHub required checks and merge queue (2026-11-29): https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks and https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue
+- GitHub REST (2026-11-29): https://docs.github.com/en/rest/repos/rules, https://docs.github.com/en/rest/actions/permissions and https://docs.github.com/en/rest/repos/repos#update-a-repository
 - GitHub environments: https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments
 - GitHub OIDC: https://docs.github.com/en/actions/reference/security/oidc, https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens, https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws and https://docs.github.com/en/rest/actions/oidc
 - GitHub Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions

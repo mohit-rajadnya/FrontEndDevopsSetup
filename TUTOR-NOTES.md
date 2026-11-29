@@ -81,6 +81,8 @@ Decide these early. Later stages depend on them.
   - (c) Terraform's GitHub provider. It needs a GitHub token stored somewhere, so avoid it.
 
   Recommend (b). Use the same approach for the environments in stage 7.
+
+  **Chosen 2026-11-29: (c)** (D-018). The stored-token concern does not apply on the laptop: provider 6.13.0 falls back to `gh auth token`. Stage 7: manage the environments the same way in `infra/github/` (`github_repository_environment` and its deployment branch policy; check the provider docs then).
 - **Stage 4 → 8 (lock file platforms).** The provider lock file must hold checksums for Windows and Linux. See `RESEARCH.md` section 3.
 - **Stages 5 and 13 (tags).** Some resources cannot carry tags: the CloudFront function, origin access control, and cache and response headers policies. "Tags on everything" means "on everything that supports tags". The stage 13 search by tag will not list them. `terraform destroy` still removes them.
 - **Free-plan AWS account (the learner has one).** AWS lists AWS Organizations and IAM Identity Center as not supported on it, "unless you Activate advanced AWS features". Cross-Region features are not supported either; we use one region, so there is no impact. Lambda@Edge is not supported; we use CloudFront Functions, which are. This affects stage 0 (the sign-in method) and the stage 13 discussion (a second account).
@@ -163,7 +165,7 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 ### Stage 2. CI on pull request (learner writes)
 - Facts: `RESEARCH.md` section 2, for the SHAs and the runner image.
 - Pitfalls to let the tool show: a missing lock file breaks `npm ci`; a `ci-success` job that is skipped instead of failing; a Node version that differs from the laptop.
-- Discuss: a `pull_request` from a fork gets a read-only token, no secrets and no OIDC token. `pull_request_target` runs with secrets, so never check out fork code there. checkout v7 now refuses to.
+- Discuss: a `pull_request` from a fork gets a read-only token and no secrets (GitHub docs, checked 2026-11-29). Whether it can request an OIDC token is **not stated** in GitHub's docs (see `RESEARCH.md` section 8), so don't teach "no OIDC token" as a documented fact. `pull_request_target` runs with secrets, so never check out fork code there. checkout v7 now refuses to.
 - Hints, only if asked: `node-version-file`, `cache: npm`, `permissions: contents: read`, a `concurrency` group per pull request with `cancel-in-progress: true`, and `ci-success` with `if: always()` that checks the results of its `needs`.
 
 ### Stage 3. Make CI required (learner)
@@ -172,6 +174,16 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - Add `ci-success` after it has run at least once, so it appears in the list of checks.
 - Pitfall: a required check that never reports blocks every merge. A path filter can cause this. `ci-success` must always run.
 - Proof: `git push origin main` is rejected. A red pull request cannot be merged.
+- **Session 4 (2026-11-29):** limits re-checked (RESEARCH section 8). The learner chose Terraform's GitHub provider (D-018), so Terraform starts here. Define `init`, `plan`, `apply`, state and import as they come (D-004); stage 4 then builds on them (backend, state migration, also for `infra/github`).
+  - Pieces: 1 versions + provider; 2 the repository (import block, merge settings, `archive_on_destroy`, `prevent_destroy`; read the plan after import until only the intended changes remain; merge-method decision); 3 the ruleset (`required_approvals` variable, default 0; `integration_id = 15368`; strict); 4 Actions (`sha_pinning_required`) plus the fork-approval `gh api` command (provider gap).
+  - Piece 2 is split: **2a** adopts the repo with a no-op import (written 2026-11-29; the tutor's read-only plan showed `1 to import, 0 to add, 1 to change, 0 to destroy`, and the only `+` lines were the state-only `archive_on_destroy` and `ignore_vulnerability_alerts_during_read`); **2b** changes the merge settings (the merge-method decision). Adopt first, change second: that's how production import PRs are reviewed.
+  - Provider defaults (v6.13.0 source): `has_issues`, `has_projects` and `has_wiki` have no default, so leaving them out plans `true -> null` and the update sends `false`. The `allow_*` and `*_commit_title`/`*_message` defaults match GitHub's. The update is one full PATCH built from the config. `merge_commit_*` is sent only when `allow_merge_commit` is true, and `squash_*` only when `allow_squash_merge` is true.
+  - 2b written 2026-11-29: squash only, `PR_TITLE` + `PR_BODY`, `delete_branch_on_merge`. `allow_update_branch` left out on purpose: GitHub shows the "Update branch" button anyway when the base branch requires up-to-date branches (strict, piece 3). Say so in piece 3.
+  - Piece 3 is split: **3a** (written 2026-11-29) is the ruleset without the check: `variables.tf` and `ruleset.tf` with `protect-main`, `~DEFAULT_BRANCH`, `exclude = []` (the provider requires it), no `bypass_actors`, `deletion`, `non_fast_forward` and `pull_request` with `var.required_approvals`. **3b** (written 2026-11-29) adds `required_status_checks`: `ci-success` from app 15368 (checked against main's check runs), strict. The learner chose to keep Terraform (option A) after saying it felt hard. Keep the pace steady, not slow.
+  - Piece 4 (written 2026-11-29): `actions.tf`. `sha_pinning_required` also covers reusable workflows. From now on every new action (stage 7 `configure-aws-credentials`, stage 8 `setup-terraform`) must be pinned to a full SHA, or its job fails at setup. The fork-approval command lives in a comment; `plan` can't see drift on it. The variable has no validation: GitHub's maximum for rulesets wasn't confirmed (docs suggest 10, classic protection allows 6). `allowed_merge_methods` is left computed, because the repo setting already enforces squash. Don't set `require_last_push_approval`: with a solo learner it may demand an approval from someone else.
+  - The learner first ran `init`/`lock` from `app/`, which left an empty `app/.terraform.lock.hcl` (only the header). They delete it.
+  - Flow: pull request with the code → merge → `plan` and `apply` from `main` → proof pull request.
+  - Keep the path-filter pitfall for a "what happens if" question. Don't state it first.
 
 ### Stage 4. Terraform basics (tutor writes the bootstrap; learner runs it)
 - Versions: Terraform 1.17.2 and the AWS provider (check again). Pin both. Commit the lock file with Windows and Linux checksums.
@@ -208,6 +220,10 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - In the workflow: `permissions` with `id-token: write` and `contents: read`. `configure-aws-credentials` with `allowed-account-ids` as an extra guard, and `aws-region: ap-south-1` (D-003).
 - The repo is public, so workflow logs and YAML are public too. AWS says account IDs are not secret, but decide together: role ARNs in the YAML or in repository variables, and whether to mask the account ID in logs.
 - Proof: a workflow prints its AWS identity with no stored keys. A job that asks for the `prod` role without `environment: prod` fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+- **Fork pull requests and the `plan` role (from the stage 2 question, 2026-11-29).** GitHub's docs don't say whether a fork's `pull_request` run can get an OIDC token. If it could, its subject would most likely name this repo plus `pull_request`, which is exactly what the `plan` role trusts. Don't rely on the undocumented behaviour alone:
+  - Stage 3 sets "Require approval for all external contributors" (today's default only covers first-time contributors).
+  - Optional proof here: fork the repo into a free organization the learner owns, open a pull request from it, and check whether the `plan` job gets AWS credentials. `github/actions-oidc-debugger` shows the claims.
+  - Keep the `plan` role read-only, and remember that the state it can read may hold sensitive values.
 
 ### Stage 8. Terraform in the pipeline (learner, with hints)
 - Pitfalls to let the tool show: the plan comment fails without `pull-requests: write`; a lock file without Linux checksums; the `plan` role and the state lock.
