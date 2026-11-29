@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  # Also run after each merge: main is checked again, and the npm cache it saves
+  # can be used by every pull request (a pull request's cache is only its own).
+  push:
+    branches: [main]
+
+# The token for this workflow can only read the code. Every other scope is "none".
+permissions:
+  contents: read
+
+# A new push to a pull request cancels that pull request's older run.
+# Runs on main are never cancelled: every merge gets a full result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-26.04
+    # The default is 360 minutes. A hung test should fail fast instead.
+    timeout-minutes: 10
+    # Every "run:" step in this job starts in app/, where package.json lives (D-014).
+    # Set per job: a job without checkout has no app/ folder.
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No later step pushes, so don't leave the token in .git/config.
+          persist-credentials: false
+
+      # "uses:" steps ignore defaults.run, so paths start at the repo root.
+      - name: Set up Node from app/.nvmrc, with the npm cache
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+
+      - name: Install exact versions from the lock file
+        run: npm ci
+
+      # Cheapest checks first: a lint error fails in seconds, before tests and build.
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # The one check that stage 3 makes required. It passes only if every job in
+  # "needs" succeeded. New jobs go into "needs"; the required check stays the same.
+  ci-success:
+    needs: [checks]
+    # Run even when a needed job failed or was cancelled. Without this, this job
+    # is skipped, and GitHub counts a skipped required check as passing.
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results of the needed jobs: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "A needed job ended with: $result"
+              exit 1
+            fi
+          done

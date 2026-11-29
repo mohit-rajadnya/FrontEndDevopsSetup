@@ -22,7 +22,6 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 | Decision | When | Notes |
 |---|---|---|
 | Daily AWS sign-in: IAM user with `aws login`, or IAM Identity Center | Stage 0 | Identity Center is not available on the free plan |
-| How the laptop follows the Node pin, and which exact 24.x to pin | Stage 2 | D-011 |
 | How GitHub settings are kept: UI, JSON with `gh api`, or Terraform | Stage 3 | |
 | How `prod` buckets are protected from destroy | Stage 5 | |
 | CloudFront price class: 100 (no India) or 200 (with India) | Stage 5 | The learner is in India |
@@ -195,3 +194,14 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Why: Safe: the version comes from the artifact itself. Operable: the stage 10 smoke test and a person at 3 a.m. can both read the files with `curl`. Fast: no rebuild per environment (build once: lesson 11 in `DEVOPS-NOTES.md`).
 - Watch out: `vite build` copies the local defaults into `dist/`, so the artifact carries them until the pipeline writes the real files. If a step forgets, the site shows `local` or `0.0.0-local`. The stage 10 smoke test is what catches that.
 - How to change it later: rename both files in one pull request that changes the app, the build step and the deploy step together.
+
+### D-016: One exact Node pin in `app/.nvmrc`, followed by fnm on the laptop
+- Date and stage: 2026-11-28, stage 2, piece 1. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision: `app/.nvmrc` holds `24.22.3`, the newest 24.x and a security release. CI reads it through setup-node's `node-version-file`. The laptop uses fnm, a Node version manager: when you `cd` into `app/`, it reads the same file and switches Node.
+- Options we looked at:
+  - Exact pin, with fnm on the laptop (chosen; the tutor's recommendation).
+  - Exact pin, with Node upgraded on the laptop by hand. No new tool, but every bump means a manual reinstall, and nothing warns you when the laptop and CI drift apart.
+  - Major version only (`24`). CI then uses whichever 24.x the runner image holds, so Node can change without a commit.
+- Why: Safe: the laptop moves from 24.19.0 to 24.22.3, which has the latest security fixes. Recoverable and operable: a build is repeatable. A red run means your change broke it, not a quiet Node update, and one file says which Node each commit used. Fast: a Node bump is a one-line pull request, and CI tests it before the merge. This is what most teams do: `.nvmrc` plus nvm, fnm, Volta or mise.
+- Watch out: this reverses the "nothing to install" part of D-011. Node 24 itself stays. The file lives in `app/`, next to `package.json`, because it belongs to the app. Terraform pins its own version in `infra/` (stage 4).
+- How to change it later: edit the one line in a pull request, for example to `24.23.0`, or to `26.x.y` together with `@types/node` (D-011). Stage 13 can open these pull requests automatically.

@@ -29,6 +29,8 @@ Versions, prices and limits change. Before you use a fact that is more than abou
 
 ## 2. GitHub Actions to pin
 
+Checked again on **2026-11-28** for stage 2: `actions/checkout` v7.0.1 and `actions/setup-node` v7.1.0 are still the latest releases, with the same SHAs (`git ls-remote`). `ubuntu-latest` is still Ubuntu 26.04 (runner-images README). The repository's Actions settings, read with `gh api`: Actions on, all actions allowed, `sha_pinning_required: false`, default token permission `read`.
+
 Pin each action to its full commit SHA, and keep the version in a comment:
 
 `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`
@@ -57,6 +59,8 @@ All eight tags point straight at commits (lightweight tags), so these SHAs are t
 - **Lock file platforms.** `.terraform.lock.hcl` records provider checksums. A lock file made only on Windows may not match Linux in CI. `terraform providers lock -platform=windows_amd64 -platform=linux_amd64` records both.
 
 ## 4. Node.js
+
+Checked again on **2026-11-28** (https://nodejs.org/dist/index.json): 24.22.3 (2026-11-10, a security release, npm 11.19.1) is still the newest 24.x. It is pinned in `app/.nvmrc` (D-016). fnm 1.39.0 is still the latest, and it works in Git Bash on Windows since 1.34 (fnm issue #390).
 
 | Line | Status on 2026-11-24 | Latest | End of life |
 |---|---|---|---|

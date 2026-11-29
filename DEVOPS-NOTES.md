@@ -107,3 +107,51 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Why is it called "dist"?* It's short for distribution, the files you ship. It's Vite's default output folder.
 - *What does typecheck do?* `tsc -b` checks that the types fit across all the code, and writes nothing. Vite's build skips this check, so without it, type errors would ship.
 - *The deploy forgets prod's `config.json`. What happens, and is that DevOps knowledge?* The site loads and says `local`, with no error. Yes, it is: the deploy is yours, silent failures are the dangerous ones, and the smoke test must check the value.
+
+## Stage 2: CI on pull request
+
+### Part 1: Node pin
+
+**Worked on:** one exact Node version (`24.22.3`) in `app/.nvmrc`. CI and fnm on the laptop both read it.
+
+**Know:**
+- One pin file for the laptop and CI. With an exact version, the same commit always builds on the same runtime. A Node bump is a one-line pull request that CI tests before the merge.
+- A loose pin like `24` changes whenever GitHub updates the runner image, with no commit in your repo.
+- A process reads environment variables such as PATH once, when it starts. A changed setting reaches only processes started afterwards. Servers and containers work the same way: they need a restart or a redeploy.
+- `npm ci` is the install for CI. `npm install` is for changing dependencies on purpose.
+
+**Questions:**
+- *What does `npm ci` run?* A clean install: it deletes `node_modules` and installs exactly what `package-lock.json` lists. It fails if the lock and `package.json` disagree, and it never changes the lock. It runs no lint, tests or build.
+- *What happens when `.nvmrc` is bumped in a pull request?* CI uses the new version on that pull request, so the upgrade is tested before the merge. On the laptop, fnm says the version is not installed yet and offers to install it.
+
+### Part 2: Triggers, permissions, concurrency
+
+**Worked on:** when CI runs (every pull request, every merge to `main`), what its token can do, and cancelling outdated runs.
+
+**Know:**
+- Also run on pushes to `main`. It checks `main` again after merges, and the cache saved on `main` serves every pull request. A pull request's cache is only its own.
+- Write `permissions` in the workflow. Naming one scope sets all the others to `none`, so a leaked token can do very little.
+- A concurrency group lets only one run per group name be in progress. Cancel outdated runs on a pull request, but never cancel runs on `main`.
+- `defaults.run` applies only to `run:` steps, not to `uses:` steps.
+
+**Questions:**
+- *Do two people's pull requests cancel each other?* No. The group name contains the pull request number, so different pull requests never interact.
+- *What does concurrency mean here?* One in-progress run per group name. A new run either cancels the old one (pull requests) or waits for it (`main`).
+
+### Part 3: The `checks` job
+
+**Worked on:** a pinned runner and a timeout, then checkout, Node from `.nvmrc` with the npm cache, install, lint, type check, test, build.
+
+**Know:**
+- Each job gets a fresh virtual machine. Its steps share it, and it is destroyed afterwards. Only caches and artifacts survive.
+- On a pull request, CI tests a merge commit: the pull request merged into the current `main`.
+- Pin actions by full commit SHA, because tags can be moved (tj-actions/changed-files, 2025). Bots such as Dependabot or Renovate update the pins by pull request (stage 13).
+- Pin the runner image. Set `timeout-minutes`, because the default is 360.
+- Use `persist-credentials: false` when no step pushes.
+- `npm ci` checks every package against the hash in the lock file, so a tampered package fails the install.
+- In a red run, read which step failed first. A failure in a setup step points to the workflow or the environment. A failure in a check points to the code.
+
+**Questions:**
+- *Whose commits are the action SHAs?* The actions' own repositories. `git ls-remote <repo> refs/tags/<tag>` shows where a tag points.
+- *How was v7 chosen?* It is the latest stable release. Its release notes were read, and it is months old, not days.
+- *What happens without `cache-dependency-path`?* "Set up Node" fails, because it looks for the lock file at the repo root. No later step runs.

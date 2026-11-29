@@ -39,6 +39,9 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Content type | A response header (for example `Content-Type: application/json`) that says what kind of data the body holds. Servers set it from the file extension | 1 |
 | Bundle | The few large files a build tool makes by joining many small source files and removing what is not needed. The browser downloads a few files instead of hundreds | 1 |
 | Static files | Files a server sends exactly as they are: HTML, CSS, JavaScript and images. No program runs on the server to make them, so a storage bucket can serve them | 1 |
+| CI (continuous integration) | Every change is checked automatically (install, lint, types, tests, build) on a clean machine before it is merged | 2 |
+| Version manager | A tool, such as fnm or nvm, that installs several Node versions side by side and switches to the one a project's pin file asks for | 2 |
+| `.nvmrc` | A one-line file that names the Node version for a project. fnm, nvm and GitHub's setup-node all read it | 2 |
 | Edge location | A CloudFront site in a city, for example Mumbai. It keeps copies of your files close to the people who ask for them | 5 |
 | Provider (Terraform) | Terraform's connection to one cloud account in one region. A second provider with a name (an alias) lets one project use two regions | 4 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |
