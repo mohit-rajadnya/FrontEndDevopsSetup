@@ -3,7 +3,7 @@ import { loadRuntimeInfo, parseBuildInfo, parseConfig } from './runtimeInfo.ts'
 
 describe('parseConfig', () => {
   it('accepts a known environment', () => {
-    expect(parseConfig({ environment: 'unkiniown' })).toEqual({
+    expect(parseConfig({ environment: 'prod' })).toEqual({
       environment: 'prod',
     })
   })
