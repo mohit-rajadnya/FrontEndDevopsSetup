@@ -36,6 +36,7 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Why did the old budgets show $0.00 while $39 was used?* They included credits. An empty setting means AWS's default, which is "include".
 - *Why not put an AWS access key in GitHub secrets?* It never expires. Anyone who gets it can use it until someone deletes it.
 - *After the upgrade, will I pay something?* Usage is billed, but credits pay it. Credits never pay tax, so with GST (18%) a few cents can reach the card. The first bill shows whether GST is worked out before or after credits.
+- *Could I open a new AWS account instead of upgrading?* AWS gives the free plan and credits only to people who never had an account. A new one starts on the paid plan with $0 credits, and the account setup is redone. Upgrading kept the $63.60.
 
 ---
 
@@ -269,3 +270,21 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 
 **Questions:**
 - *A VS Code extension for `.tf` files?* HashiCorp Terraform (`hashicorp.terraform`): colours, hover docs from the provider, completion, format on save.
+
+### Part 5: Apply and proof
+
+**Worked on:** applied from `main` with a saved plan (1 imported, 2 added, 1 changed), set fork approval with `gh api`, then proved the rules on PR #3: a direct push and a red PR were refused, even for the admin.
+
+**Know:**
+- Apply exactly what you reviewed: `plan -out=file`, then `apply file`. Then `plan` again: "No changes" proves the code and the platform agree.
+- State maps each code name to a real ID (`github_repository_ruleset.main` → `28411294`) and stores the dependencies, which set the order; independent resources run in parallel. Never edit it by hand. Git ignores it because it can hold secrets.
+- A direct push to a protected branch fails with `GH013` and lists only the rules it broke.
+- `mergeable` asks "can Git combine the code?". `mergeStateStatus: BLOCKED` means the rules say no.
+- With an empty bypass list, `gh pr merge --admin` is refused too.
+- GitHub logs every rule check (Settings → Rules → Insights): pass, fail or bypass, with who and which rule.
+- `git revert` undoes a commit with a new commit, without rewriting history: the safe undo on shared branches.
+- After a squash merge, Git can't see the branch's commits on `main`, so `git branch -d` refuses (or only warns while a stale `origin/` copy exists). Use `-D`, and `git pull --prune` to drop stale remote branches.
+
+**Questions:**
+- *Prediction: what if `bypass_actors` had the admin role?* With `always`, the push and the `--admin` merge go through, logged as "bypass". With `pull_request` mode, only the merge would. Production keeps the list empty or tiny: a break-glass team, a release bot.
+- *Why is stage 7's "deploy `prod` only from `main`" weak without this ruleset?* (Not sure at first.) That rule checks the branch name, not what's in it. Without the ruleset, anyone with write access (or a stolen token) pushes straight to `main`, even a changed deploy workflow, and it counts as "from `main`". The chain: ruleset (what reaches `main`) → environment (only `main` deploys) → cloud role (only that environment gets `prod` credentials).
