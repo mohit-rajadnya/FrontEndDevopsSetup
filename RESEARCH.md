@@ -58,6 +58,15 @@ All eight tags point straight at commits (lightweight tags), so these SHAs are t
 - **State locking.** The S3 backend locks with a lock file in the bucket (`use_lockfile = true`). The old DynamoDB lock table is deprecated, so the bootstrap does not need one.
 - **Lock file platforms.** `.terraform.lock.hcl` records provider checksums. A lock file made only on Windows may not match Linux in CI. `terraform providers lock -platform=windows_amd64 -platform=linux_amd64` records both.
 
+**Checked again on 2026-12-01 for stage 4** (registry API, HashiCorp checkpoint API, changelogs, provider docs at tag v6.74.0):
+- Terraform 1.17.2 (released 2026-11-11) and `hashicorp/aws` 6.74.0 (2026-11-23) are still the latest. The laptop has Terraform 1.17.2 and AWS CLI 2.42.2.
+- **`aws login` with Terraform:** the S3 backend supports it from Terraform 1.15 (Terraform changelog: "backend/s3: Support authentication via `aws login`", #37976). The provider: issue #45316 ("Support AWS CLI v2.32.0+ 'aws login' credentials") was closed as completed on 2025-12-05. A blog names provider 6.23.0 as the first version with support; the provider changelog has no line for it. Open issue #45817: profiles that chain roles with `source_profile` work in the CLI but fail in Terraform. Our `default` profile uses `login_session` directly, so it is not affected. **Confirmed on 2026-12-02:** the first `terraform plan` in `infra/bootstrap` (Terraform 1.17.2, provider 6.74.0) ran with the `aws login` session of `mohit-admin`, with no workaround.
+- **Provider 6.x has a `region` argument on every resource** ("Defaults to the Region set in the provider configuration"). For the us-east-1 parts (stages 6 and 11), this can replace the second, aliased provider. Decide then.
+- **`aws_s3_bucket`** (since 6.23.0): sends tags in the create request and uses the S3 Control tagging APIs (`s3:TagResource`, `s3:UntagResource`, `s3:ListTagsForResource`) when allowed, and falls back to the old bucket tagging APIs otherwise. New argument `bucket_namespace`: `global` (default) or `account-regional`.
+- **SSE-C blocked by default:** since April 2026, S3 blocks uploads with customer-provided keys (SSE-C) on new buckets. `aws_s3_bucket_server_side_encryption_configuration` has `blocked_encryption_types` (`SSE-C` or `NONE`) to manage it.
+- **Versioning:** the provider docs repeat AWS's advice to wait 15 minutes after first turning versioning on before writing objects. The state move (part 4) happens after the merge and apply, so it waits naturally.
+- **Account regional namespace** (S3 user guide, "Namespaces for general purpose buckets"; launched 2026-03-12): names end with `-<12-digit account ID>-<region>-an`, and only that account can create them. "Creating buckets in your account regional namespace is a security best practice." In the global namespace, "after you delete a bucket ... another AWS account in the same partition can use the same bucket name ... and can therefore potentially receive requests intended for the deleted bucket." The suffix counts towards the 63 characters; in `ap-south-1` it is 27 characters, which leaves 36 for the prefix. Not available in Middle East (Bahrain) and (UAE).
+
 ## 4. Node.js
 
 Checked again on **2026-11-28** (https://nodejs.org/dist/index.json): 24.22.3 (2026-11-10, a security release, npm 11.19.1) is still the newest 24.x. It is pinned in `app/.nvmrc` (D-016). fnm 1.39.0 is still the latest, and it works in Git Bash on Windows since 1.34 (fnm issue #390).
@@ -122,7 +131,8 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 | Domain refunds | None: "Domain name registrations and renewals are not refundable" | Route 53 developer guide |
 | AWS Budgets | Watching budgets and alerts is free. Action-enabled budgets: the first two are free, then $0.10 a day each | Budgets pricing page |
 | CloudWatch, always free each month | 10 custom metrics and alarms. 5 GB of log ingestion and 5 GB of log storage (checked 2026-11-25) | AWS Free Tier page and CloudWatch pricing page |
-| Not checked yet | S3 Standard about $0.023 per GB-month (some sources say 5 GB is always free for new accounts; not confirmed). Alarms above the free 10: about $0.10 each a month. SNS email: free amount not confirmed | Check at stages 4 and 11 |
+| S3 Standard in Mumbai (`ap-south-1`) | Storage: $0.025 per GB-month (first 50 TB). PUT, COPY, POST and LIST: $0.005 per 1,000. GET and all other requests: $0.004 per 10,000 (checked 2026-12-01) | AWS Price List API (`aws pricing get-products --service-code AmazonS3`, location "Asia Pacific (Mumbai)") |
+| Not checked yet | Alarms above the free 10: about $0.10 each a month. SNS email: free amount not confirmed | Check at stage 11 |
 
 **This course with no domain and no WAF:** about $0–1 a month. Storage is a few MB. Traffic stays inside the free allowances. Four alarms fit inside the free ten.
 
@@ -141,13 +151,18 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
     - Credits never pay for (Promotional Credit Terms): Route 53 domain registration or transfer, AWS Marketplace, some Support plans, upfront fees for Savings Plans and Reserved Instances, and a few other services. Some services are "not eligible for promotional credit".
     - Taxes: "Promotional Credit will not be applied against any sales, use, gross receipts, or similar transaction-based taxes." Check whether the learner's bills show tax (GST in India).
     - Not found: whether AWS warns by email before the free plan ends.
+    - **Eligibility** (Free Tier FAQ, checked 2026-12-01): "The Free plan and Free Tier credits are available only to new AWS customers." And: "if you have an existing AWS account or have previously had one, you will be ineligible for the Free plan or Free Tier credits." So a second account for the same person should expect the paid plan and no credits. The FAQ doesn't say how AWS checks this.
+    - The FAQ's wording on 2026-12-01 for the end of the plan: "AWS suspends your account and any associated projects"; the data is kept for 90 days; upgrading reopens the account; after 90 days AWS "will permanently erase your AWS account and all its content."
   - Paid plan: all services.
   - Joining AWS Organizations upgrades a free-plan account to paid automatically.
   - **Read from this account on 2026-11-29** (`aws freetier get-account-plan-state --region us-east-1`): plan `FREE` and `ACTIVE`, credits $63.5972, `accountPlanExpirationDate` 2026-12-01T18:29:13Z, which is Tue 1 Dec, 11:59 pm India time. That is later than the 2026-11-30 assumed earlier.
+  - **Read again on 2026-12-01, after the upgrade:** `PAID` and `ACTIVE`, credits $63.597195. The response has no `accountPlanExpirationDate` any more. `aws budgets describe-budgets` showed only the three old `shiptrack-*` budgets, so the upgrade added no budget.
   - **Upgrading as the IAM admin:** the console blocked `mohit-admin`, although `aws iam simulate-principal-policy` says `freetier:UpgradeAccountPlan` is allowed. The probable cause is the account setting "IAM user and role access to Billing information": it is off by default, only root can turn it on, and until then no IAM identity can use the Billing console. The learner did not share the exact message, so this is not confirmed.
   - **Redshift on the free plan:** Redshift and Redshift Serverless calls return `OptInRequired` or `SubscriptionRequiredException` ("needs a subscription for the service") in every region, so no Redshift resource can exist.
 - **What the free plan supports** (checked 2026-11-25): S3, CloudFront (but not Lambda@Edge), WAF (but not Shield), Route 53 (domain registration is not mentioned), ACM (but not exportable certificates), IAM, CloudWatch and CloudWatch Logs, SNS, Budgets and CloudTrail. Multi-Region and cross-Region features are not supported. Free-plan accounts "only have Always Free offerings active"; other usage is paid from credits. Credits cannot pay for a domain.
-- **`aws login`.** The AWS CLI can use your console sign-in to get short-term credentials. No access keys. The CLI refreshes them for up to 12 hours. An IAM user needs the managed policy `SignInLocalDevelopmentAccess`. They are cached in `~/.aws/login/cache`.
+- **`aws login`.** The AWS CLI can use your console sign-in to get short-term credentials. No access keys. The CLI refreshes them for up to 12 hours. An IAM user needs the managed policy `SignInLocalDevelopmentAccess`. They are cached in `~/.aws/login/cache`. Switching accounts (CLI docs, checked 2026-12-01): if a profile's `login_session` doesn't match the new sign-in, the CLI asks you to confirm the switch ("Do you want to overwrite it ...? (y/n)"). With several console sessions open, you pick one in the browser. `--profile <name>` signs in to a named profile, or creates it. `aws logout` deletes the cached credentials (`--all` for every login profile).
+- **Account IDs** (AWS Account Management reference, "View AWS account identifiers", checked 2026-12-01): "While account IDs, like any identifying information, should be used and shared carefully, they are not considered secret, sensitive, or confidential information." This repo holds the ID since D-021.
+- **`aws login` after the upgrade (seen 2026-12-01):** the `default` profile's `login_session` named the root user (`arn:aws:iam::<account>:root`). Root had run `aws login` during the upgrade, and that replaced the admin session. The session had already expired. Before any Terraform run, check `aws sts get-caller-identity` shows `:user/mohit-admin`.
 - **IAM Identity Center and AWS Organizations** are on AWS's list of services not supported on the free plan, "unless you Activate advanced AWS features". On the paid plan, Identity Center needs Organizations for AWS account access.
 - **Budgets include credits by default** (`IncludeCredit` and `IncludeRefund` are true by default). While credits pay the bill, such a budget sees about $0 and never alerts. Untick credits to watch real usage.
 - **Budget email recipients must verify** (seen 2026-11-27 in a banner on the Budgets console page): "Email recipients added on or after September 30, 2026 must verify their address before receiving budget notifications. Recipients added before that date are unaffected." So task 0.5's proof needs one extra step: click the verification link in the email AWS sends. The CLI (2.42.2) shows budgets with either the older `CostTypes` and `CostFilters` fields, or the newer `FilterExpression` field. `BillingViewArn` holds the account ID, so leave it out of any output that is pasted.
@@ -205,8 +220,8 @@ First checked on 2026-11-24. Checked again for stage 3 on **2026-11-29** (the bl
 
 | Stage | Question |
 |---|---|
-| 4 | Is S3 Standard still about $0.023 per GB-month? |
-| 4 | Does the Terraform AWS provider read an `aws login` profile (`login_session` in `~/.aws/config`)? The `aws login` docs (2026-11-26) don't mention Terraform. If it doesn't, use the docs' workaround: a second profile with `credential_process = aws configure export-credentials --profile <name> --format process` |
+| ~~4~~ | ~~S3 Standard price~~ Answered 2026-12-01: $0.025 per GB-month in Mumbai (section 6) |
+| ~~4~~ | ~~Does Terraform read an `aws login` profile?~~ Answered 2026-12-01: yes, the S3 backend from Terraform 1.15 and the provider since December 2025 (section 3). Confirmed by a real plan on 2026-12-02. If it fails, the CLI docs' workaround is a second profile with `credential_process = aws configure export-credentials --profile <name> --format process` |
 | 5 | Can `prevent_destroy` take a variable in Terraform 1.17? Older versions: no. Then `prod` protection needs another pattern |
 | 6 | Can a free-plan account register a domain at all, or must it upgrade first? Which TLS security policy is the current recommended one? |
 | 7 | The exact immutable subject for `environment` and `pull_request` (section 8). Is `thumbprint_list` still optional on the OIDC provider in the AWS provider? |
@@ -219,6 +234,9 @@ First checked on 2026-11-24. Checked again for stage 3 on **2026-11-29** (the bl
 - Versions: each action's GitHub releases, the npm registry, `git ls-remote` (all on 2026-11-24)
 - Terraform: https://releases.hashicorp.com/terraform/ and https://registry.terraform.io/providers/hashicorp/aws/latest
 - S3 backend: https://developer.hashicorp.com/terraform/language/backend/s3
+- Stage 4 checks (2026-12-01): https://registry.terraform.io/v1/providers/hashicorp/aws, https://checkpoint-api.hashicorp.com/v1/check/terraform, Terraform's CHANGELOG on the v1.15 branch, https://github.com/hashicorp/terraform-provider-aws/issues/45316 and /issues/45817, the provider docs at tag v6.74.0 (`website/docs/r/s3_bucket*.html.markdown`)
+- S3 bucket namespaces: https://docs.aws.amazon.com/AmazonS3/latest/userguide/gpbucketnamespaces.html and https://aws.amazon.com/about-aws/whats-new/2026/03/amazon-s3-account-regional-namespaces
+- Account IDs: https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-identifiers.html
 - Node.js: https://github.com/nodejs/Release and https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule
 - TypeScript 7: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/
 - React Router 8: https://reactrouter.com/8.0.0/changelog

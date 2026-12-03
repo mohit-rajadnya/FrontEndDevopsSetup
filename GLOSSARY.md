@@ -17,6 +17,7 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Authorization | Deciding what you are allowed to do, once AWS knows who you are. In AWS, IAM policies decide it | 0 |
 | Budget | A rule in AWS Budgets that emails you when spending reaches an amount you choose | 0 |
 | Credits (AWS) | Money AWS gives you, which pays for usage before anything reaches your card. They expire on a set date. They never pay tax or a domain registration | 0 |
+| Free plan, paid plan (AWS) | The two plans of an AWS account created since July 2025. Free plan: credits pay for usage, nothing reaches your card, some services are blocked, and it ends after 6 months or when the credits run out. Paid plan: every service; credits still pay first, and your card pays the rest. You can't go back from paid to free | 0 |
 | Budget period | The time a budget counts over: a day, a month, a quarter, a year, or custom dates. At the start of each period the count goes back to $0 | 0 |
 | Auto Scaling group | An AWS rule that keeps a set number of EC2 instances running. If one stops or is terminated, it starts a new one | 0 |
 | Desired state | What you say should exist. A tool compares it with what really exists and fixes the difference. Auto Scaling groups and Terraform both work this way | 0 |
@@ -73,4 +74,23 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Root module | The folder you run Terraform in. All its `.tf` files are read together, and it has its own state. Ours: `infra/github/` | 3 |
 | Import block | Tells Terraform that a resource already exists, so it adds it to the state instead of creating a new one. The plan shows the import before anything happens | 3 |
 | `prevent_destroy` | A `lifecycle` setting: any plan that would destroy this resource fails. It does not help if the whole resource block is deleted | 3 |
+| `git revert` | Undoes a commit by adding a new commit that reverses it. History is not rewritten, so it is safe on shared branches like `main` | 3 |
+| Rule insights | GitHub's log of every ruleset check in a repository: who pushed or merged what, and whether it passed, failed or bypassed the rules. Settings → Rules → Insights | 3 |
+| Break-glass access | An emergency way around a safety rule, for a small named group, logged and reviewed afterwards. For a ruleset, it is a bypass entry | 3 |
+| Bootstrap (Terraform) | The small first Terraform folder that creates what every other folder needs before it can run: here, the state bucket (and the artifact bucket). It is run by hand, once, because nothing exists yet to run it | 4 |
+| Local value (`locals`) | A named value inside one Terraform folder, like a constant: `local.project`. Write a fact once, use it everywhere | 4 |
+| Default tags | Tags set once in the AWS provider block. Terraform adds them to every resource that provider creates | 4 |
+| `allowed_account_ids` | An AWS provider setting: Terraform stops with an error if the credentials belong to any other account. It checks the account, not the person: root in the same account passes | 4 |
+| Account regional namespace (S3) | Bucket names that end with `-<account ID>-<region>-an`. Only that account can ever create them. Ordinary bucket names are shared by all AWS accounts worldwide | 4 |
+| ACL (S3) | Access control list: S3's oldest permission system, a list on the bucket and on each object saying who may read or write it. A *public* ACL names "everyone" or "any AWS account". AWS recommends keeping ACLs off | 4 |
+| Object Ownership: `BucketOwnerEnforced` | A bucket setting that turns ACLs off: S3 ignores them, refuses new ones, and the bucket owner owns every object. Access is then decided by policies alone | 4 |
+| Block Public Access (S3) | Four switches on a bucket (or a whole account). Two stop *public* ACLs, two stop bucket policies that grant public access. In Terraform each one defaults to `false`, so write all four | 4 |
+| Bucket policy | A JSON document attached to one bucket that says who may do what to it and its objects. With ACLs off, it's the one place that decides access to the bucket | 4 |
+| Explicit deny | A `Deny` statement in any policy. It beats every `Allow` everywhere, for everyone in the account, admins included | 4 |
+| `depends_on` | Tells Terraform to finish one resource before another, when no reference between them shows that order | 4 |
+| Policy evaluation (AWS) | How AWS decides a request: (1) any matching `Deny` → refused, and nothing overrides it; (2) else any matching `Allow` → allowed; (3) else → refused. A `Deny` never grants anything | 4 |
+| Noncurrent version | An older copy of a file that versioning keeps after the file is overwritten or deleted | 4 |
+| Delete marker | What a delete leaves in a versioned bucket: it hides the file, but the old copies stay. Remove the marker and the file is back | 4 |
+| Lifecycle rule (S3) | A rule S3 runs by itself, about once a day: delete files or old copies after some days, or move them to cheaper storage. A bucket has one list of rules | 4 |
+| Bucket squatting | Someone else creates a bucket with a name you use or used, for example after you delete yours. Anything that still sends data to that name then sends it to them | 4 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |

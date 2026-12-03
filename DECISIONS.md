@@ -90,6 +90,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Options we looked at: commit everything (chosen); keep the working notes (`TUTOR-NOTES.md`, `PROGRESS.md`, `INCIDENTS.md`) local only.
 - Why: an honest learning log that the learner can later use to teach someone else. Safe: the files hold no email address, password, key or account ID (checked before the first commit). They do mention the country, the budget and the credit balance, and the learner accepts that.
 - How to change it later: add the files to `.gitignore` and run `git rm --cached <file>`. Files already pushed stay in the Git history, so treat anything once pushed as public forever.
+- Changed on 2026-12-01 by D-021: the repository now contains the AWS account ID, on purpose.
 
 ### D-007: Upgrade the AWS account to the paid plan
 - Date and stage: 2026-11-26, stage 0. The learner decided. The tutor wrote this entry; the learner checks it.
@@ -109,6 +110,8 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
   - At upgrade: set the monthly spend limit to the minimum, $20. AWS's FAQ: "If your project reaches its spend limit, AWS will pause your project and stop its resources until the next month, unless you increase the spend limit." Notifications come at 50%, 75% and 90%. The FAQ does not say whether credits or taxes count towards it.
   - Task 0.5: a budget that excludes credits ($3, real usage), and a budget that includes credits with a $0.01 alert (anything that reaches the card).
 - How to change it later: it cannot be undone. AWS: "you cannot downgrade your Paid plan to the Free plan."
+- Status (2026-12-01): done, as root, on the last day of the free plan. Read the same day: `PAID`, `ACTIVE`, credits $63.597195. The course runs longer than the 1–2 days planned above; the paid plan has no deadline, so that is fine.
+- Looked at again on 2026-12-01: a new account instead of the upgrade. AWS gives the free plan and credits only to new customers, not to anyone who has had an account (RESEARCH section 7), so a new account would start with no credits, and stage 0 would be done again. The learner upgraded.
 
 ### D-008: No MFA on the daily admin user
 - Date and stage: 2026-11-26, stage 0. The learner decided. The tutor wrote this entry; the learner checks it.
@@ -140,7 +143,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Decision: create no new budgets. Keep the three old ones.
 - What still guards the bill:
   - The three old budgets (`shiptrack-*`) count credits as payment, so they see only money that credits do not pay. Each sends one email when that money passes 100% of $1, $5 or $10 in a month. They were set up before 2026-09-30, so their email needs no new verification.
-  - The $20 monthly spend limit, set at the upgrade (D-007). AWS emails at 50%, 75% and 90% of it.
+  - The $20 monthly spend limit, set at the upgrade (D-007). AWS emails at 50%, 75% and 90% of it. **Not confirmed:** on 2026-12-01 the learner had not yet said whether the upgrade offered it.
 - What we lose:
   - Stage 0's proof that a budget alert email arrives. It was not seen.
   - Any warning while credits pay for a forgotten resource. Credits would just go down, with no email.
@@ -246,3 +249,38 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Why: Recoverable: one commit per change, so one `git revert` undoes one pull request. Operable: `git log` on `main` reads as a list of reviewed changes with their PR numbers, and `git bisect` only stops on commits that passed CI. Safe: what lands on `main` is exactly what the pull request tested (with the ruleset's up-to-date rule, piece 3). It is a common default in production teams.
 - The price: the branch's own commits are not on `main`; they stay in the pull request. Locally, `git branch -d` says "not fully merged" after a squash, so use `git branch -D` once the pull request shows as merged. Stacked pull requests are harder.
 - How to change it later: set `allow_merge_commit` or `allow_rebase_merge` to `true` in `repository.tf`, then plan and apply.
+
+### D-020: The rules on `main` (ruleset `protect-main`)
+- Date and stage: 2026-11-30, stage 3, piece 3; proved on PR #3. The course set these values and the learner accepted them. The tutor wrote this entry; the learner checks it.
+- Decision: one ruleset on the default branch (`~DEFAULT_BRANCH`). Changes arrive only through a pull request, with 0 approvals (the variable `required_approvals`). `ci-success` must pass, reported by GitHub Actions (`integration_id = 15368`), on a branch that contains the latest `main` (strict). `main` can't be deleted or force-pushed. The bypass list is empty, so admins are bound too.
+- Options we looked at:
+  - Classic branch protection: older, and admins can skip it unless that is turned off.
+  - A ruleset (chosen): binds everyone who isn't on its bypass list, and GitHub logs every check (Settings → Rules → Insights).
+  - A bypass entry for admins (break-glass): an emergency path that GitHub logs as "bypass". Not needed for one person.
+  - 1 approval: impossible alone, because GitHub never counts the author's own approval.
+  - Strict off: no re-runs, but two PRs that each passed alone can break `main` together.
+- Why: Safe: nobody, admins included, can put untested code on `main` (proved: GH013 on a direct push; a red PR refused, even with `gh pr merge --admin`). Recoverable: no force push or deletion, so `main`'s history can't be lost. Operable: the rule log shows who tried what. Easy to extend: only `ci-success` is required, so CI jobs can be added without touching the ruleset.
+- The price: every change, even a note, waits for CI. Under strict, a PR re-runs CI whenever `main` moves. With no bypass, a broken CI blocks every merge until a fixing PR passes.
+- How to change it later: raise `required_approvals` (and add CODEOWNERS) when a second person joins, or add a `bypass_actors` block for a break-glass team or a release bot. Then plan and apply.
+
+### D-021: Bucket names in S3's account regional namespace; the account ID is public
+- Date and stage: 2026-12-01, stage 4, part 1. The learner chose it. The tutor wrote this entry; the learner checks it.
+- Decision:
+  - The state and artifact buckets are created in the account regional namespace (`bucket_namespace = "account-regional"`). Their names are `<prefix>-<account-id>-ap-south-1-an`, with the prefixes `frontend-devops-tfstate` and `frontend-devops-artifacts`.
+  - The account ID is written in the code: once in `infra/bootstrap/locals.tf`, and in every backend block (a backend block cannot use variables).
+  - Because the ID is in the code anyway, the provider also gets `allowed_account_ids`: Terraform stops if the laptop is signed in to another account.
+- Options we looked at:
+  - Account regional namespace, ID in the repo (chosen; the tutor's recommendation).
+  - Global namespace with a random suffix, such as `frontend-devops-tfstate-7f3a9c`. No ID in the repo, but after we delete a bucket, any account can re-create its name.
+  - Account regional namespace with the name kept out of the repo: passed to every `terraform init` with `-backend-config`, and to CI as a repository variable. More moving parts.
+- Why: Safe: only this account can ever create a name in its namespace, even after a bucket is deleted, so no one else can receive requests meant for one of our buckets. AWS calls this "a security best practice" (S3 user guide, launched March 2026). Operable: every name is written out in the code, so `grep` finds it, and it reads the same in every backend block.
+- The price: the ID is public forever, because Git history keeps it. AWS: account IDs "are not considered secret, sensitive, or confidential information", but they "should be used and shared carefully". A public ID makes targeted phishing and guessing role names a little easier. Nothing in this course depends on the ID staying hidden.
+- In a real company: the repository is usually private, and account IDs appear all over the infrastructure code (ARNs, backend blocks, `allowed_account_ids`).
+- How to change it later: a bucket can't be renamed. It would take new buckets, a copy of the data, and moving every state. That's why we decided now.
+
+### D-022: The three tags
+- Date and stage: 2026-12-01, stage 4, part 1. The learner chose the project name; the tutor proposed `shared`. The learner checks it.
+- Decision: every resource gets `project = frontend-devops` and `managed-by = terraform` through the provider's `default_tags`. `environment` is `dev` or `prod` in each environment, and `shared` for the bootstrap (the state and artifact buckets serve both).
+- Options we looked at: `frontend-devops` (chosen) or `fe-devops`. For the bootstrap: `shared`, or no `environment` tag.
+- Why: Cost: the bill can be grouped by `project` and `environment` once they are turned on as cost allocation tags. Safe: stage 13's teardown search (`environment=dev`) can never list or delete the shared buckets. Operable: someone who finds a resource in the console sees which project owns it and that only Terraform should change it.
+- How to change it later: edit the tags in the provider block, then plan and apply. Tags change in place. But `project` is also the start of each bucket name (D-021), and a new name means a new bucket. Change the name only together with a bucket migration.

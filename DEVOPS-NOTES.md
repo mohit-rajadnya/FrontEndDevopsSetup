@@ -36,6 +36,7 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Why did the old budgets show $0.00 while $39 was used?* They included credits. An empty setting means AWS's default, which is "include".
 - *Why not put an AWS access key in GitHub secrets?* It never expires. Anyone who gets it can use it until someone deletes it.
 - *After the upgrade, will I pay something?* Usage is billed, but credits pay it. Credits never pay tax, so with GST (18%) a few cents can reach the card. The first bill shows whether GST is worked out before or after credits.
+- *Could I open a new AWS account instead of upgrading?* AWS gives the free plan and credits only to people who never had an account. A new one starts on the paid plan with $0 credits, and the account setup is redone. Upgrading kept the $63.60.
 
 ---
 
@@ -269,3 +270,61 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 
 **Questions:**
 - *A VS Code extension for `.tf` files?* HashiCorp Terraform (`hashicorp.terraform`): colours, hover docs from the provider, completion, format on save.
+
+### Part 5: Apply and proof
+
+**Worked on:** applied from `main` with a saved plan (1 imported, 2 added, 1 changed), set fork approval with `gh api`, then proved the rules on PR #3: a direct push and a red PR were refused, even for the admin.
+
+**Know:**
+- Apply exactly what you reviewed: `plan -out=file`, then `apply file`. Then `plan` again: "No changes" proves the code and the platform agree.
+- State maps each code name to a real ID (`github_repository_ruleset.main` → `28411294`) and stores the dependencies, which set the order; independent resources run in parallel. Never edit it by hand. Git ignores it because it can hold secrets.
+- A direct push to a protected branch fails with `GH013` and lists only the rules it broke.
+- `mergeable` asks "can Git combine the code?". `mergeStateStatus: BLOCKED` means the rules say no.
+- With an empty bypass list, `gh pr merge --admin` is refused too.
+- GitHub logs every rule check (Settings → Rules → Insights): pass, fail or bypass, with who and which rule.
+- `git revert` undoes a commit with a new commit, without rewriting history: the safe undo on shared branches.
+- After a squash merge, Git can't see the branch's commits on `main`, so `git branch -d` refuses (or only warns while a stale `origin/` copy exists). Use `-D`, and `git pull --prune` to drop stale remote branches.
+
+**Questions:**
+- *Prediction: what if `bypass_actors` had the admin role?* With `always`, the push and the `--admin` merge go through, logged as "bypass". With `pull_request` mode, only the merge would. Production keeps the list empty or tiny: a break-glass team, a release bot.
+- *Why is stage 7's "deploy `prod` only from `main`" weak without this ruleset?* (Not sure at first.) That rule checks the branch name, not what's in it. Without the ruleset, anyone with write access (or a stolen token) pushes straight to `main`, even a changed deploy workflow, and it counts as "from `main`". The chain: ruleset (what reaches `main`) → environment (only `main` deploys) → cloud role (only that environment gets `prod` credentials).
+
+## Stage 4: Terraform basics, run from the laptop
+
+### Part 1: Pins and the provider
+
+**Worked on:** started `infra/bootstrap`, the folder that creates the state and artifact buckets: exact pins, `locals`, an AWS provider with `allowed_account_ids` and default tags, and a lock file for Windows and Linux.
+
+**Know:**
+- A bootstrap is run by hand, once: a pipeline can't create the bucket its own state will live in.
+- Pin Terraform and every provider exactly, and commit the lock file with checksums for every platform that runs Terraform (the laptop and the Linux CI runner).
+- `locals`: write a fact once (project, region, account), and build names from it.
+- `allowed_account_ids` stops a run in the wrong account. It doesn't stop the wrong person: root in the same account passes.
+- `default_tags` in the provider: one place for the cost and teardown tags. Shared resources get `environment = shared`, so a dev teardown can't match them.
+- Before any apply, run `aws sts get-caller-identity`. Someone else's `aws login` on the laptop (root, during the upgrade) replaces your session.
+- S3's account regional namespace (`<prefix>-<account>-<region>-an`): only your account can ever create those names, even after you delete a bucket. AWS calls it a security best practice. The price: the account ID is written in the code.
+
+**Questions:**
+- *Prediction: would `allowed_account_ids` have stopped an apply run as root?* No. It checks the account, not the person, and root is in the same account. In production nobody has a root session to use: root has MFA and no keys, people use roles, and AWS Organizations can remove the root password from member accounts.
+
+### Part 2: The two buckets, locked down
+
+**Worked on:** wrote the state and artifact buckets (`for_each`), with versioning, encryption, Block Public Access, ACLs off, an HTTPS-only bucket policy, lifecycle rules and outputs. Plan: 14 to add.
+
+**Know:**
+- `for_each` over a map makes one resource per entry (`aws_s3_bucket.this["tfstate"]`). `for_each = aws_s3_bucket.this` gives every bucket the same settings, and the reference sets the order.
+- A bucket can't be renamed: a new name means destroy and create (`-/+`, "forces replacement"). `prevent_destroy` turns that plan into an error. `force_destroy = false` stops a non-empty bucket being deleted.
+- Each S3 setting is its own resource. Removing one resets the setting, not the data. Without versioning resource: suspended (never back to "off"), and old versions stay.
+- The provider's defaults can be weaker than AWS's: Block Public Access flags default to `false`. Write every security flag, and write AWS defaults you rely on (`blocked_encryption_types`) so a change shows as drift.
+- With ACLs off, the bucket policy is the one place that decides access.
+- AWS checks a request in three steps: a matching Deny refuses it, otherwise a matching Allow allows it, otherwise it's refused. A Deny never grants. A wrong Deny condition locks out everyone, admins too; only the account's root user can always delete a bucket policy.
+- `depends_on` sets an order Terraform can't see: S3 refuses two settings changes on one bucket at once, and old-version rules need versioning first.
+- Lifecycle rules cap the bill: state history kept 90 days (never fewer than 10 versions), `builds/` gone after 30 days, `releases/` kept for rollback, leftovers cleaned. A bucket has one rule list.
+
+**Questions:**
+- *Prediction: `project` changes later?* (Not sure.) S3 can't rename, so the plan wants `-/+`, and `prevent_destroy` makes it an error. A tag-only change would be `~`.
+- *Prediction: delete the versioning block?* Versioning is paused (suspended), old versions stay, new writes keep no history.
+- *Prediction: delete the four Block Public Access lines?* All four become `false`: the provider's default, not AWS's.
+- *Public ACLs vs turning ACLs off?* `BucketOwnerEnforced` turns the whole ACL system off; the two ACL flags stop only public ACLs, kept as a second layer.
+- *Prediction: `values = ["true"]`?* (Wrong at first: "it would accept HTTP".) It denies every HTTPS request, so every tool is locked out; only root can delete the policy.
+- *With the right policy, what keeps strangers out?* No Allow for them. Only this account's IAM identities with permission get in; Block Public Access stops a public Allow being added.
