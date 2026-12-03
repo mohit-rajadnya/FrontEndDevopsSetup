@@ -82,5 +82,15 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Default tags | Tags set once in the AWS provider block. Terraform adds them to every resource that provider creates | 4 |
 | `allowed_account_ids` | An AWS provider setting: Terraform stops with an error if the credentials belong to any other account. It checks the account, not the person: root in the same account passes | 4 |
 | Account regional namespace (S3) | Bucket names that end with `-<account ID>-<region>-an`. Only that account can ever create them. Ordinary bucket names are shared by all AWS accounts worldwide | 4 |
+| ACL (S3) | Access control list: S3's oldest permission system, a list on the bucket and on each object saying who may read or write it. A *public* ACL names "everyone" or "any AWS account". AWS recommends keeping ACLs off | 4 |
+| Object Ownership: `BucketOwnerEnforced` | A bucket setting that turns ACLs off: S3 ignores them, refuses new ones, and the bucket owner owns every object. Access is then decided by policies alone | 4 |
+| Block Public Access (S3) | Four switches on a bucket (or a whole account). Two stop *public* ACLs, two stop bucket policies that grant public access. In Terraform each one defaults to `false`, so write all four | 4 |
+| Bucket policy | A JSON document attached to one bucket that says who may do what to it and its objects. With ACLs off, it's the one place that decides access to the bucket | 4 |
+| Explicit deny | A `Deny` statement in any policy. It beats every `Allow` everywhere, for everyone in the account, admins included | 4 |
+| `depends_on` | Tells Terraform to finish one resource before another, when no reference between them shows that order | 4 |
+| Policy evaluation (AWS) | How AWS decides a request: (1) any matching `Deny` → refused, and nothing overrides it; (2) else any matching `Allow` → allowed; (3) else → refused. A `Deny` never grants anything | 4 |
+| Noncurrent version | An older copy of a file that versioning keeps after the file is overwritten or deleted | 4 |
+| Delete marker | What a delete leaves in a versioned bucket: it hides the file, but the old copies stay. Remove the marker and the file is back | 4 |
+| Lifecycle rule (S3) | A rule S3 runs by itself, about once a day: delete files or old copies after some days, or move them to cheaper storage. A bucket has one list of rules | 4 |
 | Bucket squatting | Someone else creates a bucket with a name you use or used, for example after you delete yours. Anything that still sends data to that name then sends it to them | 4 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |
