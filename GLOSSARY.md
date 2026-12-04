@@ -92,5 +92,10 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Noncurrent version | An older copy of a file that versioning keeps after the file is overwritten or deleted | 4 |
 | Delete marker | What a delete leaves in a versioned bucket: it hides the file, but the old copies stay. Remove the marker and the file is back | 4 |
 | Lifecycle rule (S3) | A rule S3 runs by itself, about once a day: delete files or old copies after some days, or move them to cheaper storage. A bucket has one list of rules | 4 |
+| Refresh (`-refresh-only`) | Terraform re-reading the real resources. A normal plan refreshes but doesn't save what it read. `terraform plan -refresh-only` lists every difference between the state and reality; `terraform apply -refresh-only` saves reality into the state and changes nothing in AWS | 4 |
+| Backend (Terraform) | Where a folder keeps its state. The default is a local file; the `s3` backend keeps it as an object in a bucket. Set in a `backend` block, which can't use variables or locals | 4 |
+| Remote state | State kept in shared storage (here, the S3 state bucket) instead of on one laptop. A teammate, CI and you all read and write the same copy | 4 |
+| State migration | Moving a state from one backend to another: `terraform init -migrate-state` copies it, then empties the old local file | 4 |
+| State lock (`.tflock`) | A small file Terraform creates next to the state while it runs (`use_lockfile = true`). A second run finds it and stops. Not the same as the provider lock file `.terraform.lock.hcl` | 4 |
 | Bucket squatting | Someone else creates a bucket with a name you use or used, for example after you delete yours. Anything that still sends data to that name then sends it to them | 4 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |
