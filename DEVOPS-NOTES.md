@@ -344,3 +344,57 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 
 **Questions:**
 - *Why does `state show` say `versioning { enabled = false }`?* The bucket's old inline copy was recorded before the versioning resource ran. `plan -refresh-only` shows it changed; `apply -refresh-only` updates the state.
+
+### Part 4: Remote state in S3
+
+**Worked on:** added an S3 backend to `infra/bootstrap` and `infra/github`, merged PR #5, and moved both states from the laptop into the state bucket. Both plans: "No changes".
+
+**Know:**
+- The backend decides where state lives. In S3, any machine (a new laptop, a CI runner) gets the same state with `terraform init`. A laptop should never hold the only copy.
+- One bucket, one `key` per folder: each folder has its own state, so a mistake in one can't touch another.
+- `use_lockfile = true`: each run writes a `.tflock` file next to the state and deletes it at the end. No DynamoDB table needed any more.
+- A backend block can't use variables or locals: Terraform reads it before anything else.
+- After a backend change, every command stops with "Backend initialization required" until `terraform init`. A guard: the old state can't be used by mistake.
+- `init -migrate-state` copies the state, then empties the local file. `-force-copy` answers "yes" for you: only safe when the target key is empty, so look first.
+- `plan -detailed-exitcode`: 0 = no changes, 2 = changes, 1 = error. Use it to gate a script (here: delete local copies only after "No changes"; later: drift alerts).
+- The bucket's versions are the state backup now. Delete stray local copies. `.terraform/terraform.tfstate` is the backend setting, not state.
+
+**Questions:**
+- *Do credits pay for WAF, logs and alarms?* Yes. Credits exclude only domain registrations, Marketplace, support plans, training, and tax. Logs and alarms fit the always-free allowances anyway.
+- *Free or near-free domain?* A subdomain of a domain you own ($0), a Route 53 `.click` ($3 a year, card), or a registrar's first-year deal. is-a.dev can't delegate DNS for this.
+- *Is it okay to delete the local state files after the move?* Yes. The state is in S3 with all its versions, and Terraform no longer reads local state in that folder. Keeping stray copies is the real risk.
+
+### Part 5: Drift and lock
+
+**Worked on:** changed a bucket tag in the console and saw the plan report it, then held the state lock with one `apply` and saw a second one refused.
+
+**Know:**
+- Drift: a hand change shows as "changed outside of Terraform", and the next apply puts the code's value back. Fix drift through code: re-apply, or change the code if the hand change was right. A second console edit leaves no record.
+- The lock (`.tflock` in S3) stops two runs on one state, for example your laptop and the pipeline (stage 8). A plan takes it too.
+- With versioning on, every lock leaves an old version behind; the lifecycle rule trims them.
+- If the tool changes: CloudFormation keeps each stack's state and lock inside AWS and rolls back a failed change by itself, so part 4 wouldn't exist. But it manages only AWS: `infra/github` would need a second tool.
+
+## Stage 5: The site module
+
+### Part 1: The site bucket and the `dev` folder
+
+**Worked on:** `infra/modules/static-site` (the private site bucket) and `infra/envs/dev` (pins, provider, its own state key, one module call). Plan: 6 to add.
+
+**Know:**
+- One module, one small folder per environment: `dev` and `prod` can't drift apart in shape, and each has its own state.
+- A module states the oldest versions it works with (`>=`); the environment folders pin exact versions and keep the lock file.
+- The site bucket: private (all four Block Public Access flags, ACLs off), versioned with a 30-day expiry for old versions, S3-managed encryption.
+- `prevent_destroy` can't take a variable (Terraform 1.17). Pattern: two copies of the resource, and `count` keeps one: protected for `prod`, `force_destroy` for `dev`.
+- Pass single fields between resources, not a whole resource: whole objects drag deprecated fields along and cause warnings.
+
+### Part 2: CloudFront
+
+**Worked on:** origin access control, the page-route function, the security headers policy, a distribution with two cache behaviours, and a bucket policy that lets in only this distribution. Plan: 11 to add.
+
+**Know:**
+- Origin access control: CloudFront signs its requests, and the bucket policy lets in only this distribution (`AWS:SourceArn`), only over HTTPS. The bucket stays private.
+- Two cache behaviours: `/assets/*` (hashed names) is cached up to a year; everything else (`index.html`, `config.json`, page routes) is not cached, so a release shows at once. Neither sends cookies, query strings or headers to S3.
+- Page routes: a CloudFront Function sends paths with no file extension to `/index.html`. A missing file stays a real 404 (`ListBucket` turns S3's 403 into a 404).
+- Security headers come from a response headers policy (HSTS, nosniff, `DENY` frames, referrer policy, strict CSP). No code runs.
+- HTTP redirects to HTTPS; HTTP/2, HTTP/3 and compression are on. A TLS 1.2 minimum needs our own certificate (stage 6).
+- Price class 200 includes India; inside the free allowance it costs the same as class 100.
