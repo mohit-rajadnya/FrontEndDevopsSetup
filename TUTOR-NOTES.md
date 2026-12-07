@@ -96,13 +96,15 @@ Decide these early. Later stages depend on them.
 
 ## Paid parts: real within budget, theory as fallback
 
-`DECISIONS.md` D-002 (2026-11-25) replaced D-001. The learner can spend a couple of dollars a month and stays on the AWS free plan, so AWS cannot charge the card.
+`DECISIONS.md` D-002 (2026-11-25) replaced D-001. Since 2026-12-01 the account is on the paid plan (D-007): credits pay first, and what credits never pay (a domain registration, taxes) reaches the card. D-023 (2026-12-07) keeps stages 6 and 11 real at express pace.
 
 - **WAF (stage 11): build it for real.** Say the cost first. Switch it on for one or two days on `dev` only, run the proof, switch it off. About $0.30–0.60, from credits.
-- **Domain (stage 6): the learner chooses.**
-  - Real: a cheap domain from any registrar for one year (auto-renew off, check the renewal price). Terraform creates a Route 53 hosted zone ($0.50 a month, from credits). The learner copies the zone's four name servers into the registrar. This teaches DNS delegation, which a Route 53 registration hides.
-  - Theory: the four layers below.
-  - Not a Route 53 registration: credits cannot pay for it, and it probably forces the paid plan.
+- **Domain (stage 6): the cheapest real option** (D-023). The certificate is free; the hosted zone is $0.50 a month from credits (not prorated). The learner picks one:
+  - A subdomain of a domain the learner (or a friend) already owns: $0. Terraform creates a hosted zone for the subdomain, and four NS records at the parent's DNS delegate it. Teaches delegation. Best if available.
+  - A Route 53 `.click`: $3 for a year on the card (credits never pay registrations), auto-renew off, not refundable. Simplest, all in AWS. The registration creates the zone and hides delegation, so show it with `dig NS` instead.
+  - A first-year deal at another registrar: copy the zone's four name servers there. Check the renewal price; auto-renew off.
+  - Not a free subdomain service: is-a.dev allows NS records only with a reason, and only after 30 days (RESEARCH section 6).
+  - Fallback: plan-only (layer 4 below).
 
 The four layers, for any part we do not build, and as preparation before building one:
 

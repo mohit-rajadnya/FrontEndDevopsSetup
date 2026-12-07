@@ -45,7 +45,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - How to change it later: at stage 11, switch the WAF variable on for one day on `dev`. For a domain, buy one, upgrade the plan if AWS asks, and run stage 6 for real.
 
 ### D-002: Paid parts within a couple of dollars a month
-- Status: the "stay on the free plan" part is replaced by D-007 (upgrade). The WAF and domain parts still apply.
+- Status: the "stay on the free plan" part is replaced by D-007 (upgrade). The WAF part still applies (D-023 confirms it). The domain part is replaced by D-023: the cheapest real option, which may now be a Route 53 registration.
 - Date and stage: 2026-11-25, before session 1. The tutor wrote it from the learner's message. The learner checks it.
 - Decision:
   - Stay on the AWS free plan. On that plan AWS cannot charge the card. Anything above the always-free allowances is paid from credits.
@@ -69,6 +69,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - How to change it later: hard. S3 buckets cannot move between regions. We would create new buckets, copy the data and move the Terraform state. That is why we decide now.
 
 ### D-004: Fast pace
+- Status: replaced by D-023 (express pace) on 2026-12-07. The fast pace stays in `CLAUDE.md` for other learners.
 - Date and stage: 2026-11-25, session 1. The learner chose it. The tutor wrote this entry; the learner checks it.
 - Decision: fast pace. In every stage the tutor writes the first draft, one small piece at a time, and explains what each piece does, why, and how it connects to its neighbours on the diagram. The learner reads it, predicts the effect of one change the tutor names, and runs every command. One check question per stage, about how that stage connects to another.
 - Options we looked at: full pace (the learner writes most files, with hints in three levels; about 20–28 hours); fast pace (chosen; about 14–18 hours).
@@ -284,3 +285,15 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Options we looked at: `frontend-devops` (chosen) or `fe-devops`. For the bootstrap: `shared`, or no `environment` tag.
 - Why: Cost: the bill can be grouped by `project` and `environment` once they are turned on as cost allocation tags. Safe: stage 13's teardown search (`environment=dev`) can never list or delete the shared buckets. Operable: someone who finds a resource in the console sees which project owns it and that only Terraform should change it.
 - How to change it later: edit the tags in the provider block, then plan and apply. Tags change in place. But `project` is also the start of each bucket name (D-021), and a new name means a new bucket. Change the name only together with a bucket migration.
+
+### D-023: Express pace, with stages 6 and 11 kept real
+- Date and stage: 2026-12-07, stage 4, part 4. The learner chose it, and added the stage 6 and stage 11 conditions. The tutor wrote this entry.
+- Decision:
+  - Express pace, now described in `CLAUDE.md` next to full and fast, which stay for other learners. The tutor writes a whole part per turn and explains it in a few bullets. No predictions or teach-back; at most one question per stage. One pull request per stage; commands come in copy-paste blocks.
+  - Shorter stages: stage 4's folder skeleton moves into stage 5; stages 9 and 10 run as one; stage 12 runs two drills.
+  - Stage 6 stays: the cheapest real domain option, chosen at stage 6. In order: a subdomain of a domain the learner already owns ($0), a Route 53 `.click` ($3 a year, on the card), or another registrar's first-year deal. Plan-only is the fallback.
+  - Stage 11 stays fully real: credits pay WAF; logs and alarms fit the always-free allowances.
+- Options we looked at: keep fast; express with stages 6 and 11 cut to theory or plan-only (the tutor's first proposal); express with both kept (chosen).
+- Why: Fast: most of the time went to round trips (a stop and a prediction after every resource, a pull request per part), not to content. The tutor's rough estimate for everything left is 10–12 hours. Safe: no proof, safety rule or cost warning is skipped, and the learner still runs every command that changes AWS or GitHub. Cost: WAF on `dev` for a day or two is about $0.30–0.60 from credits; a domain is $0–3 for a year, on the card.
+- The price: the learner writes less of the code, so rebuilding a part alone will take longer.
+- How to change it later: say so at the start of any stage. Fast and full are still in `CLAUDE.md`.
