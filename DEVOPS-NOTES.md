@@ -328,3 +328,19 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Public ACLs vs turning ACLs off?* `BucketOwnerEnforced` turns the whole ACL system off; the two ACL flags stop only public ACLs, kept as a second layer.
 - *Prediction: `values = ["true"]`?* (Wrong at first: "it would accept HTTP".) It denies every HTTPS request, so every tool is locked out; only root can delete the policy.
 - *With the right policy, what keeps strangers out?* No Allow for them. Only this account's IAM identities with permission get in; Block Public Access stops a public Allow being added.
+
+### Part 3: Apply from `main`, proof 1, the state
+
+**Worked on:** merged PR #4, applied from `main` with a saved plan (14 added), saw "No changes", looked inside the state, refreshed it, and triggered `prevent_destroy` on purpose.
+
+**Know:**
+- Apply only what's merged: `plan -out`, then apply that file. A second plan saying "No changes" proves the code and AWS agree.
+- Check the platform too: `aws s3api get-…` shows the real settings, not Terraform's record of them.
+- The state file: `serial` goes up on every write, `lineage` names its history, and `resources` maps each code address to a real ID. Lose it and Terraform forgets what it owns; the resources stay.
+- State is a snapshot from the last write. A normal plan re-reads AWS but doesn't save it, and reports only what matters to the code. `plan -refresh-only` lists every difference; `apply -refresh-only` saves them and changes nothing in AWS.
+- Read a setting from the resource that manages it (`aws_s3_bucket_versioning`), not from the deprecated copy inside `aws_s3_bucket`.
+- `prevent_destroy` stops any plan that would replace a bucket ("Instance cannot be destroyed"): no plan, no change.
+- Even local state is locked during a run: a second Terraform process is refused.
+
+**Questions:**
+- *Why does `state show` say `versioning { enabled = false }`?* The bucket's old inline copy was recorded before the versioning resource ran. `plan -refresh-only` shows it changed; `apply -refresh-only` updates the state.

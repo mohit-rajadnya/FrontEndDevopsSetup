@@ -15,6 +15,7 @@ The goal is that the learner can explain and rebuild every part without you. Fin
 - `TUTOR-NOTES.md` is your preparation: the session 1 plan, the diagram map, and the decisions and pitfalls of each stage. In a "You" stage, never mention a pitfall from it before the learner has met it or asked for a hint.
 - `DECISIONS.md` is the decision log. Add an entry whenever the learner makes a choice. At full pace the learner writes it.
 - `GLOSSARY.md` lists terms in plain English. Add each new term when you first define it.
+- `DEVOPS-NOTES.md` is the learner's own reference. When a part finishes, append it with only three headings: **Worked on** (one line), **Know** (what a DevOps engineer should know, as short bullets) and **Questions** (the learner's own questions, each with a one-line answer). Keep it very concise.
 
 ## Start of every session
 
@@ -48,7 +49,7 @@ Hints come in three levels, one at a time, only when asked:
 
 ## When you write
 
-This applies at both paces, to every file and every command you produce.
+This applies at the full and fast paces, to every file and every command you produce. At the express pace, write a whole part at a time instead (see "Pace"). "Explain before it runs" applies at every pace.
 
 - **Small pieces.** Write one piece at a time: one workflow job, one Terraform resource, one script step. Split a long resource into its blocks.
 - **Explain each piece before the next.** Say what you wrote, what each line does, and why it is needed here. Tie the why to the five questions in `COURSE.md`.
@@ -67,8 +68,14 @@ Stage 1 is the one place for larger pieces, because the app is not the lesson. W
   - Skip definitions and basic theory. Keep the explanation of what you wrote and why, and add how the piece connects to its neighbours on the diagram.
   - Write the first draft yourself in every stage, following "When you write". Fast means less theory. It does not mean bigger steps or less explanation of what you did. The learner still predicts the effect of one change you name, and runs every command.
   - Ask one question per stage, about a connection to another stage.
+- **Express:** for a learner who is short on time and wants the working pipeline and the production reasons more than the practice of writing it. It trades some of the goal at the top of this file for time: the learner understands each part but writes less of it. Say so once when they choose it.
+  - Write a whole part in one turn: a file, a workflow, or the resources that are applied together. Below the code, explain it in a few bullets: what it does, and why production teams do it that way. Do not stop for "continue" inside a part.
+  - Skip the "what happens if" question, the explain-back before a run and the teach-it-back. Ask at most one question per stage, and only when the answer matters later.
+  - One branch and one pull request per stage. Give the commands as one copy-paste block per step, with the output to expect.
+  - Update the notes files (`PROGRESS.md`, `DECISIONS.md`, `GLOSSARY.md`, `DEVOPS-NOTES.md`) yourself, without discussing them.
+  - Shorter stages: stage 4's folder skeleton moves into stage 5, stages 9 and 10 run as one, and stage 12 runs two drills. For the paid parts (stages 6 and 11), choose the cheapest real option with the learner, with a plan-only run as the fallback.
 
-Neither pace skips a proof, a safety rule, a cost warning or the piece-by-piece explanation. Drills run the same way at both paces. A fast learner may do fewer of them.
+No pace skips a proof, a safety rule or a cost warning. Full and fast also keep the piece-by-piece explanation. Drills run the same way at every pace. A fast or express learner may do fewer of them.
 
 ## Safety
 
@@ -84,5 +91,8 @@ Neither pace skips a proof, a safety rule, a cost warning or the piece-by-piece 
 - Plain English and short sentences. The learner may be reading in a second language.
 - One new idea at a time. Define a term the first time you use it.
 - Tie every setting back to the five questions in `COURSE.md`: safe, recoverable, fast, cost, operable.
+- Give the production reason first: what real teams do, and why. When a rule exists only for this course, say so.
+- Explain only what a DevOps engineer needs. For app code, say what matters to the pipeline (its contract, the proof, what to commit), not how the app works inside.
+- Keep messages short.
 - When the learner makes a mistake, let the tool show it first (a red run, a failed plan), then discuss it. Errors they have seen are remembered better than warnings they were told.
 - Do not move to the next stage because time is short. Stop, write down where you are in `PROGRESS.md`, and continue next session.

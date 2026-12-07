@@ -132,13 +132,16 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 | AWS Budgets | Watching budgets and alerts is free. Action-enabled budgets: the first two are free, then $0.10 a day each | Budgets pricing page |
 | CloudWatch, always free each month | 10 custom metrics and alarms. 5 GB of log ingestion and 5 GB of log storage (checked 2026-11-25) | AWS Free Tier page and CloudWatch pricing page |
 | S3 Standard in Mumbai (`ap-south-1`) | Storage: $0.025 per GB-month (first 50 TB). PUT, COPY, POST and LIST: $0.005 per 1,000. GET and all other requests: $0.004 per 10,000 (checked 2026-12-01) | AWS Price List API (`aws pricing get-products --service-code AmazonS3`, location "Asia Pacific (Mumbai)") |
-| Not checked yet | Alarms above the free 10: about $0.10 each a month. SNS email: free amount not confirmed | Check at stage 11 |
+| SNS email notifications | First 1,000 email deliveries a month free, then $2.00 per 100,000 (checked 2026-12-07) | SNS FAQ |
+| Not checked yet | Alarms above the free 10: about $0.10 each a month | Check at stage 11 |
 
 **This course with no domain and no WAF:** about $0–1 a month. Storage is a few MB. Traffic stays inside the free allowances. Four alarms fit inside the free ten.
 
 **Our WAF design** (core rule set, known bad inputs, IP reputation list, one rate rule): $5 + 4 × $1 = about $9 a month for each environment that has it on. One day on `dev` costs about $0.30.
 
-**A domain for the first year:** `.com` $16 + 12 × $0.50 for the zone = about $22. `.click` $3 + $6 = about $9.
+**A domain for the first year:** `.com` $16 + 12 × $0.50 for the zone = about $22. `.click` $3 + $6 = about $9. The zone is paid from credits; the registration (and any tax) goes on the card.
+
+**Free subdomain services** (checked 2026-12-07): is-a.dev allows NS records only when its supported record types are not enough, only after you have had an is-a.dev subdomain for 30 days, and case by case. So it can't delegate a Route 53 zone for this course.
 
 ## 7. AWS account facts
 
@@ -148,7 +151,7 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
     - After an upgrade (Free Tier FAQ, checked 2026-11-25): "your remaining Free Tier credits will automatically apply to future AWS bills until they expire. Free Tier credits expire 12 months after you create your account." Other FAQ answers say 6 months; the learner's console shows 12 months. "You will be automatically charged for any usage beyond the credit balance or when you access a service where credits don't apply." Spend limit (FAQ Paid plan Q2, checked 2026-11-26): "When you upgrade to a Paid plan, you can set a monthly spend limit for your project starting at $20." Notifications at 50%, 75% and 90%. "If your project reaches its spend limit, AWS will pause your project and stop its resources until the next month, unless you increase the spend limit." Optional "early cost controls" can stop new launches or pause idle or expensive resources. The FAQ does not say whether credits or taxes count towards the limit, or what it costs.
     - The upgrade cannot be undone: "No, you cannot downgrade your Paid plan to the Free plan."
     - Sign-up: "A payment method isn't required to sign up for most new customers." So a free-plan account may have no card on file.
-    - Credits never pay for (Promotional Credit Terms): Route 53 domain registration or transfer, AWS Marketplace, some Support plans, upfront fees for Savings Plans and Reserved Instances, and a few other services. Some services are "not eligible for promotional credit".
+    - Credits never pay for (Promotional Credit Terms, last updated 2026-09-24, re-read 2026-12-07): Amazon Mechanical Turk, AWS Managed Services, some Support plans, AWS Marketplace, Professional Services, Training and Certification, Route 53 domain registration or transfer, cryptocurrency mining, upfront fees for Savings Plans and Reserved Instances, and "any other Services as may be designated by your AWS contracting entity". WAF, CloudFront, CloudWatch, SNS, ACM and Route 53 hosted zones and queries are not named, so credits pay for them.
     - Taxes: "Promotional Credit will not be applied against any sales, use, gross receipts, or similar transaction-based taxes." Check whether the learner's bills show tax (GST in India).
     - Not found: whether AWS warns by email before the free plan ends.
     - **Eligibility** (Free Tier FAQ, checked 2026-12-01): "The Free plan and Free Tier credits are available only to new AWS customers." And: "if you have an existing AWS account or have previously had one, you will be ineligible for the Free plan or Free Tier credits." So a second account for the same person should expect the paid plan and no credits. The FAQ doesn't say how AWS checks this.
@@ -166,11 +169,13 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 - **IAM Identity Center and AWS Organizations** are on AWS's list of services not supported on the free plan, "unless you Activate advanced AWS features". On the paid plan, Identity Center needs Organizations for AWS account access.
 - **Budgets include credits by default** (`IncludeCredit` and `IncludeRefund` are true by default). While credits pay the bill, such a budget sees about $0 and never alerts. Untick credits to watch real usage.
 - **Budget email recipients must verify** (seen 2026-11-27 in a banner on the Budgets console page): "Email recipients added on or after September 30, 2026 must verify their address before receiving budget notifications. Recipients added before that date are unaffected." So task 0.5's proof needs one extra step: click the verification link in the email AWS sends. The CLI (2.42.2) shows budgets with either the older `CostTypes` and `CostFilters` fields, or the newer `FilterExpression` field. `BillingViewArn` holds the account ID, so leave it out of any output that is pasted.
-- **CloudFront flat-rate plans** (Free $0, Pro $15, Business $200, Premium $1,000 a month, since November 2025). They bundle WAF, DDoS protection, DNS and more, with no overage charges. This course does not use them, because:
-  - accounts on the AWS free plan cannot subscribe;
-  - a WAF web ACL must stay attached, so WAF cannot be switched off;
-  - custom cache and response headers policies (our CSP needs one) need the Business plan or higher;
-  - plans are attached in the console, CLI or API. No Terraform support was found.
+- **CloudFront flat-rate plans** (Free $0, Pro $15, Business $200, Premium $1,000 a month, since November 2025; checked again 2026-12-07). They bundle WAF, DDoS protection, DNS and more, with no overage charges: above the allowance, delivery "might be adjusted" instead of billed.
+  - Free plan: 1 million requests and 100 GB a month; a WAF web ACL with up to 5 rules; always-on DDoS protection; the Route 53 hosted zone fee and DNS queries; CloudFront Functions; OAC to a private S3 bucket; 5 cache behaviours; one distribution and one apex domain per plan; 3 free plans per account.
+  - Since the upgrade (D-007) this account can subscribe ("Free Tier accounts cannot use CloudFront Flat-Rate Plans"). Since September 2026 there is an API: PricingPlanManager, the CLI, and CloudFormation `AWS::PricingPlanManager::Subscription`. No Terraform resource was found.
+  - Still not used in this course, because on the Free plan:
+    - custom cache and response headers policies need the Business plan (our CSP needs a custom policy);
+    - access logs and WAF logs need the Pro plan or higher (stage 11 needs logs);
+    - the web ACL must stay attached, and a subscribed distribution can't be deleted until the plan is cancelled (teardown gets an extra step).
 
   They make a good stage 11 discussion: a cost choice a real small team might make.
 - **CloudFront access logs.** "Standard logging (legacy)" needs ACLs on the log bucket ("Don't choose an Amazon S3 bucket with S3 Object Ownership set to bucket owner enforced"). "Standard logging (v2)" does not. Use v2, so every bucket keeps ACLs disabled.
@@ -223,7 +228,7 @@ First checked on 2026-11-24. Checked again for stage 3 on **2026-11-29** (the bl
 | ~~4~~ | ~~S3 Standard price~~ Answered 2026-12-01: $0.025 per GB-month in Mumbai (section 6) |
 | ~~4~~ | ~~Does Terraform read an `aws login` profile?~~ Answered 2026-12-01: yes, the S3 backend from Terraform 1.15 and the provider since December 2025 (section 3). Confirmed by a real plan on 2026-12-02. If it fails, the CLI docs' workaround is a second profile with `credential_process = aws configure export-credentials --profile <name> --format process` |
 | 5 | Can `prevent_destroy` take a variable in Terraform 1.17? Older versions: no. Then `prod` protection needs another pattern |
-| 6 | Can a free-plan account register a domain at all, or must it upgrade first? Which TLS security policy is the current recommended one? |
+| 6 | Which TLS security policy is the current recommended one? (The free-plan question is moot: the account is paid since 2026-12-01.) |
 | 7 | The exact immutable subject for `environment` and `pull_request` (section 8). Is `thumbprint_list` still optional on the OIDC provider in the AWS provider? |
 | 9 | S3 conditional writes (`If-None-Match`), and a bucket policy that enforces them, so an artifact can never be overwritten. GitHub tag rules and "immutable releases" |
 | 11 | CloudWatch alarm and SNS prices. The minimum limit and time windows of a WAF rate-based rule |
@@ -252,6 +257,9 @@ First checked on 2026-11-24. Checked again for stage 3 on **2026-11-29** (the bl
 - AWS Promotional Credit Terms: https://aws.amazon.com/awscredits/
 - Free plan services: https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html and https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/tracking-free-tier-usage.html
 - CloudWatch pricing: https://aws.amazon.com/cloudwatch/pricing/
+- CloudFront flat-rate plans API (September 2026): https://aws.amazon.com/about-aws/whats-new/2026/09/cloudfront-flat-rate-pricing-plans-api/
+- SNS email pricing: https://aws.amazon.com/sns/faqs/
+- is-a.dev NS rules: https://docs.is-a.dev/faq/
 - `aws login`: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html
 - GitHub rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets and .../managing-rulesets/available-rules-for-rulesets
 - GitHub required checks and merge queue (2026-11-29): https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks and https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue
