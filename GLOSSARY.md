@@ -98,4 +98,17 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | State migration | Moving a state from one backend to another: `terraform init -migrate-state` copies it, then empties the old local file | 4 |
 | State lock (`.tflock`) | A small file Terraform creates next to the state while it runs (`use_lockfile = true`). A second run finds it and stops. Not the same as the provider lock file `.terraform.lock.hcl` | 4 |
 | Bucket squatting | Someone else creates a bucket with a name you use or used, for example after you delete yours. Anything that still sends data to that name then sends it to them | 4 |
+| `-detailed-exitcode` | A `terraform plan` flag. Exit code 0 means no changes, 2 means changes, 1 means an error. Scripts use it to decide what to do next | 4 |
+| `count` | A meta-argument: how many copies of a resource to create. `count = 0` creates none, which makes a resource optional | 5 |
+| `force_destroy` | An `aws_s3_bucket` setting: a destroy first deletes every object and every old version in the bucket. Without it, S3 refuses to delete a bucket that isn't empty | 5 |
+| Origin access control (OAC) | CloudFront signs its requests to S3, and the bucket policy lets in only that one distribution. The bucket stays private | 5 |
+| Cache behaviour | A CloudFront rule for a path pattern (such as `/assets/*`): which cache policy, function and headers apply there. The default behaviour covers every other path | 5 |
+| Cache policy | Decides how long CloudFront keeps a file and what makes two requests "the same" (the cache key). AWS-managed ones exist, such as `CachingOptimized` and `CachingDisabled` | 5 |
+| CloudFront Function | A few lines of JavaScript that CloudFront runs at the edge on each request or response. Ours rewrites page routes to `/index.html` | 5 |
+| Response headers policy | Headers CloudFront adds to every response, such as the security headers. No code runs | 5 |
+| HSTS | `Strict-Transport-Security`: tells the browser to use only HTTPS for this site for a set time | 5 |
+| CSP | `Content-Security-Policy`: tells the browser which sources may load scripts, styles and other content. A strict one blocks injected scripts | 5 |
+| `Cache-Control` | A response header that tells browsers and CloudFront how long to keep a file. `max-age=31536000, immutable`: keep it a year, never re-check (for hashed file names). `no-cache`: check for a newer version every time (for `index.html`) | 5 |
+| `x-cache` | A CloudFront response header: `Hit from cloudfront` means the edge answered from its cache; `Miss` means it fetched from the origin | 5 |
+| Price class | Which groups of edge locations a distribution uses. Class 100 is the cheapest, with no edge in India; class 200 adds Asia, the Middle East and Africa | 5 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |

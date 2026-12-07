@@ -297,3 +297,16 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Why: Fast: most of the time went to round trips (a stop and a prediction after every resource, a pull request per part), not to content. The tutor's rough estimate for everything left is 10–12 hours. Safe: no proof, safety rule or cost warning is skipped, and the learner still runs every command that changes AWS or GitHub. Cost: WAF on `dev` for a day or two is about $0.30–0.60 from credits; a domain is $0–3 for a year, on the card.
 - The price: the learner writes less of the code, so rebuilding a part alone will take longer.
 - How to change it later: say so at the start of any stage. Fast and full are still in `CLAUDE.md`.
+
+### D-024: The site module's choices
+- Date and stage: 2026-12-07, stage 5, parts 1 and 2. The tutor chose them at express pace (D-023); the learner can overrule any of them.
+- Decision:
+  - `prod`'s site bucket refuses deletion with `prevent_destroy`. Terraform 1.17 refuses a variable there, so the module writes the bucket twice and `count` keeps one: `site` (`dev`, with `force_destroy`) or `site_protected` (`prod`).
+  - Price class 200, which includes India, instead of the cheapest class (100).
+  - AWS-managed cache policies: `CachingDisabled` for the default behaviour (entry files and page routes), `CachingOptimized` for `/assets/*`.
+  - CloudFront may also `ListBucket`, so a missing file is a 404, not a 403.
+  - A strict CSP: `default-src 'self'`. The build has no inline code and no `data:` URLs.
+  - `prod` is first applied by the pipeline (stage 8), never from the laptop.
+- Options we looked at: a guard resource in the `prod` folder, or protection only through IAM; price class 100, as the course table says; our own cache policies; leaving missing files as 403.
+- Why: Safe: `prod`'s bucket is refused at plan time, before anything changes, and `prod` changes only through a reviewed pipeline. Fast: the learner, the main user, is in India, and class 100 has no edge location there. Cost: the same inside the free allowance. Operable: at 3 a.m., a 404 says "missing file" and a 403 says "access problem"; AWS maintains the managed policies.
+- How to change it later: price class and cache policies change in place in a pull request. Removing `prod`'s protection means editing the `prevent_destroy` literal in the module, on purpose (stage 13).
