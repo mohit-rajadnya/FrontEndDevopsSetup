@@ -22,9 +22,10 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 | Decision | When | Notes |
 |---|---|---|
 | Daily AWS sign-in: IAM user with `aws login`, or IAM Identity Center | Stage 0 | Identity Center is not available on the free plan |
-| How `prod` buckets are protected from destroy | Stage 5 | |
-| CloudFront price class: 100 (no India) or 200 (with India) | Stage 5 | The learner is in India |
-| Domain: a cheap domain from another registrar, or theory | Stage 6 | D-002 |
+| ~~How `prod` buckets are protected from destroy~~ | Stage 5 | Decided: D-024 |
+| ~~CloudFront price class: 100 (no India) or 200 (with India)~~ | Stage 5 | Decided: D-024 |
+| ~~Domain: a cheap domain from another registrar, or theory~~ | Stage 6 | Decided: D-025 |
+| Where `prod` and `dev` live: the apex or `www`, and HSTS on subdomains | Stage 6, part 2 | |
 | The `plan` role and the state lock | Stage 7 | |
 | How old hashed files are cleaned up | Stage 10 | |
 | Smoke test: curl only, or a real browser | Stage 10 | |
@@ -310,3 +311,31 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Options we looked at: a guard resource in the `prod` folder, or protection only through IAM; price class 100, as the course table says; our own cache policies; leaving missing files as 403.
 - Why: Safe: `prod`'s bucket is refused at plan time, before anything changes, and `prod` changes only through a reviewed pipeline. Fast: the learner, the main user, is in India, and class 100 has no edge location there. Cost: the same inside the free allowance. Operable: at 3 a.m., a 404 says "missing file" and a 403 says "access problem"; AWS maintains the managed policies.
 - How to change it later: price class and cache policies change in place in a pull request. Removing `prod`'s protection means editing the `prevent_destroy` literal in the module, on purpose (stage 13).
+
+### D-025: The domain for stage 6
+- Date and stage: 2026-12-08, stage 6. The learner chose it and bought it.
+- Decision:
+  - `163259874.xyz`, a numeric `.xyz`, registered at Namecheap for $0.85 a year (renewal the same), with free WHOIS privacy.
+  - DNS is a Route 53 hosted zone that Terraform creates in its own long-lived folder. Namecheap points to the zone's 4 name servers.
+  - The learner may reuse the domain for a friend's project: subdomains, or a delegated subdomain for another AWS account.
+- Options we looked at:
+  - `.click` in Route 53: $3, everything in AWS.
+  - `.in` in Route 53: $8, but Route 53 can't hide the contact details.
+  - Free services: eu.org takes weeks to months; DigitalPlat's namespace can be suspended for abuse.
+  - Plan-only: $0, but no real proof.
+- Why: Cost: the cheapest real option, about $1 on the card; the zone ($0.50 a month) comes from credits. Operable: keeping the registrar and the DNS in different places is common in production, and it teaches delegation. Safe: two-factor login on the registrar account, and the contact details stay out of Terraform and the public repo.
+- The price: a second account outside AWS. Some company networks block cheap endings.
+- How to change it later: point Namecheap at other name servers, or buy another domain and change the zone name in a pull request. The domain expires on 2027-12-08 unless it is renewed.
+
+### D-026: The DNS zone in its own protected folder; two pull requests for stage 6
+- Date and stage: 2026-12-09, stage 6, part 1. The tutor chose it at express pace (D-023); the learner can overrule it.
+- Decision:
+  - The hosted zone lives in `infra/dns`, with its own state (`dns/terraform.tfstate`) and `environment = shared`, like the bootstrap. It is applied from the laptop, like `infra/bootstrap` and `infra/github`.
+  - The zone has `prevent_destroy`.
+  - Stage 6 has two pull requests instead of one (an exception to D-023): the zone first, then the certificates and names. Part 2's plan reads the zone, and a certificate can only be proved after Namecheap points at the zone.
+- Options we looked at:
+  - The zone in `infra/bootstrap`: one folder fewer, but "bootstrap" means "what Terraform needs before it can run".
+  - The zone in `envs/prod`: then `dev`'s name depends on `prod`'s state.
+  - One pull request, with the zone applied from the branch before the merge. Some teams work this way (with Atlantis, for example), but this course applies from `main`.
+- Why: Safe: a `dev` or `prod` destroy can't delete the zone, because their states don't contain it, and a plan that would delete it is refused. Recoverable: a re-created zone gets 4 new name servers, so the domain would go dark until someone fixed Namecheap by hand and the 1-hour registry cache ran out. Operable: DNS changes rarely, and in most companies a platform or network team owns it, so it gets its own folder.
+- How to change it later: removing the protection means editing the literal in `zone.tf` on purpose. To move the zone to another folder, move it in the state (`removed` and `import` blocks); never destroy and re-create it.
