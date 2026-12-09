@@ -228,6 +228,11 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - `prevent_destroy` cannot take a variable in older Terraform (check again, `RESEARCH.md` section 9). If that is still true, protect `prod` another way, for example two resource blocks switched by `count`. Explain the trade-off.
 - Proof commands on Windows: `curl.exe -I https://<id>.cloudfront.net/`. The S3 URL gives 403. Refresh `/form`. Request one asset twice and look for `x-cache: Hit from cloudfront`.
 - **2026-12-07 (express).** `prevent_destroy` still refuses a variable in Terraform 1.17.2 ("Variables not allowed", tested on the laptop). The module has two copies of the bucket resource, switched by `count` on `protect_from_destroy` (default true; `dev` sets false): `site` (`force_destroy`) and `site_protected` (`prevent_destroy`), joined with `one(concat(...))`. Removing `prod`'s protection on purpose (stage 13) means editing that literal in a PR. `prod` is first applied by the pipeline in stage 8 (production: `prod` changes only through the pipeline); part 3 only plans it.
+- **Stage 5 closed 2026-12-07.** PR #6. `dev` applied from `main` by the learner: https://d27t6l401aponk.cloudfront.net, distribution `E5GR88M0NIYIQ`. Seen on this laptop:
+  - Git Bash's curl speaks HTTP/1.1, so header names are capitalised.
+  - The first two HEAD requests for the asset were both `Miss`; later requests were `Hit` with `Age`, from several servers (`Via`) in `BOM78`.
+  - `.js` was served as `text/javascript`: no Windows registry content-type problem here.
+  - The learner's first commit block probably ran from a subfolder. Start every git block with `cd "$(git rev-parse --show-toplevel)"`.
 
 ### Stage 6. Domain (optional, costs money)
 - Follow `DECISIONS.md` D-002 and "Paid parts" above: a cheap domain from another registrar, with DNS in Route 53, or theory. Say the cost first.
@@ -236,6 +241,13 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - Free-plan accounts: credits cannot pay for a domain, so registering probably needs the paid plan. Check.
 - Registering a domain in Route 53 creates a hosted zone by itself. Import that zone into Terraform. Do not create a second zone: its name servers would not match.
 - Certificate in us-east-1, DNS validation, a TLS 1.2 minimum security policy (check the current recommended name), `sni-only`.
+- **2026-12-08 (express).** Domain chosen: `163259874.xyz` at Namecheap (numeric `.xyz`, $0.85 a year, renewal the same). Bought 2026-12-08. RDAP: registered 17:51 UTC, expires 2027-12-08, name servers `dns1/dns2.registrar-servers.com`. A few minutes later the `.xyz` DNS still answered "does not exist" (normal publishing delay). So Terraform creates the hosted zone; no import is needed. The learner copies the 4 name servers into Namecheap (Custom DNS).
+  - The learner may reuse the domain for a friend's project. Keep the zone in its own long-lived root, not in `envs/dev`, so destroying `dev` never deletes it.
+  - A friend's AWS account gets a delegated subdomain (NS records in our zone).
+  - HSTS `includeSubDomains` on the apex makes every subdomain HTTPS-only. Decide where `prod` lives (apex or `www`) with that in mind.
+- **2026-12-09 (express), part 1.** `infra/dns`: one `aws_route53_zone` with `prevent_destroy`, state key `dns/terraform.tfstate`, `environment = shared`; lock file copied from `envs/dev` (identical after `init`). The tutor ran `fmt -check` and `init -backend=false` + `validate`: both clean. Two PRs (D-026). Read-only checks the same day: `y.nic.xyz` delegates to Namecheap with TTL 3600; `1.1.1.1` gives Namecheap's SOA (`hostmaster.registrar-servers.com`). These are the "before" answers for the proof.
+  - Plan for part 2: the certificate inside the site module, one per environment (a `dev` teardown can't break `prod`, and a later second account can't share an ACM certificate anyway). Use the provider 6.x per-resource `region = "us-east-1"` on `aws_acm_certificate` and `aws_acm_certificate_validation` instead of an aliased provider (no `configuration_aliases`, tags still come from the one provider). Verify at tag v6.74.0 first. The zone is found with `data "aws_route53_zone"` by name. Pass `aws_acm_certificate_validation...certificate_arn` to the distribution, so it waits until the certificate is issued. `sni-only` (a dedicated IP, `vip`, costs $600 a month). Records: A and AAAA alias (IPv6 is on), `evaluate_target_health = false`.
+  - Keep the validation CNAME forever: ACM renews DNS-validated certificates by itself only while that record exists. Put it in the part 2 notes.
 
 ### Stage 7. Keyless AWS login (tutor writes; learner runs it, then tries to break it)
 - Check the GitHub limits again first (`RESEARCH.md` section 8).

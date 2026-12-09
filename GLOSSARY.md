@@ -109,6 +109,19 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | HSTS | `Strict-Transport-Security`: tells the browser to use only HTTPS for this site for a set time | 5 |
 | CSP | `Content-Security-Policy`: tells the browser which sources may load scripts, styles and other content. A strict one blocks injected scripts | 5 |
 | `Cache-Control` | A response header that tells browsers and CloudFront how long to keep a file. `max-age=31536000, immutable`: keep it a year, never re-check (for hashed file names). `no-cache`: check for a newer version every time (for `index.html`) | 5 |
+| POP (point of presence) | Another name for an edge location. The `X-Amz-Cf-Pop` header names the one that answered, for example `BOM78` (Mumbai) | 5 |
 | `x-cache` | A CloudFront response header: `Hit from cloudfront` means the edge answered from its cache; `Miss` means it fetched from the origin | 5 |
 | Price class | Which groups of edge locations a distribution uses. Class 100 is the cheapest, with no edge in India; class 200 adds Asia, the Middle East and Africa | 5 |
+| Registry | The organisation that runs one ending, such as `.xyz`, and keeps the master list of its names | 6 |
+| Registrar | A company that sells domain names, such as Namecheap or Route 53. A genuine one is ICANN-accredited | 6 |
+| TLD (top-level domain) | The ending of a domain name: `.com`, `.xyz`, `.in` | 6 |
+| Hosted zone | Route 53's container for one domain's DNS records. $0.50 a month | 6 |
+| NS record (name server record) | Says which DNS servers answer for a name. Setting them at the registrar, or in a parent zone, hands that name over to those servers: this is delegation | 6 |
+| WHOIS privacy | Hides the owner's name, address and phone number from public domain lookups. Free at most registrars | 6 |
+| RDAP | The modern (JSON) form of WHOIS: ask the registry who sells a name, when it expires and which name servers it uses | 6 |
+| Resolver | The DNS server that looks names up for you and caches the answers: your ISP's, or a public one such as `1.1.1.1` | 6 |
+| TTL (time to live) | How long, in seconds, a resolver may keep a DNS answer before asking again. The `.xyz` registry gives 3600 (1 hour) for our name servers, so a change there shows everywhere within about an hour | 6 |
+| SOA record (start of authority) | The first record in every zone. It names the zone's main name server, so it shows which DNS service is really answering for a domain | 6 |
+| Zone apex | The domain itself, with nothing in front: `163259874.xyz`. `dev.163259874.xyz` is a subdomain | 6 |
+| Computed attribute | A value the platform decides when it creates a resource, such as a zone's ID and name servers. The plan shows it as `(known after apply)`; after the apply it is in the state. The provider docs list them under "Attribute Reference" | 6 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |

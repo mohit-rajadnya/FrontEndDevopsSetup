@@ -126,9 +126,9 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 | S3 to CloudFront transfer | Free | same |
 | ACM certificates for CloudFront | Free | same |
 | WAF | $5 per web ACL a month and $1 per rule or rule group a month, both charged by the hour. $0.60 per million requests | WAF pricing page |
-| Route 53 hosted zone | $0.50 a month. Not prorated. Free if deleted within 12 hours | Route 53 pricing page |
-| Route 53 queries | $0.40 per million. Alias queries to CloudFront are free | same |
-| Domains (after the July 2026 price change) | A year: `.click` $3, `.link` $5, `.com` $16, `.org` $16, `.net` $17, `.dev` $17, `.xyz` $19, `.cloud` $26, `.site` $28, `.online` $28 | Two price trackers that agree (the AWS price list PDF could not be read here) |
+| Route 53 hosted zone | $0.50 a month (first 25 zones). Not prorated: charged when the zone is created and on the first day of each month. Free if deleted within 12 hours, but its queries still bill (checked again 2026-12-09) | Route 53 pricing page |
+| Route 53 queries | $0.40 per million (first billion a month). Alias queries to CloudFront are free (checked again 2026-12-09) | same |
+| Domains (after the July 2026 price change) | A year: `.click` $3, `.link` $5, `.com` $16, `.org` $16, `.net` $17, `.dev` $17, `.xyz` $19, `.cloud` $26, `.site` $28, `.online` $28 | Two price trackers that agree (the AWS price list PDF could not be read here). Checked again 2026-12-07 with the official API (`aws route53domains list-prices --tld <tld> --region us-east-1`): `.click` $3, `.link` $5, `.com` $16, renewal the same |
 | Domain refunds | None: "Domain name registrations and renewals are not refundable" | Route 53 developer guide |
 | AWS Budgets | Watching budgets and alerts is free. Action-enabled budgets: the first two are free, then $0.10 a day each | Budgets pricing page |
 | CloudWatch, always free each month | 10 custom metrics and alarms. 5 GB of log ingestion and 5 GB of log storage (checked 2026-11-25) | AWS Free Tier page and CloudWatch pricing page |
@@ -143,6 +143,30 @@ What `npm create vite@latest` (create-vite 9.3.4) gives for the `react-ts` templ
 **A domain for the first year:** `.com` $16 + 12 × $0.50 for the zone = about $22. `.click` $3 + $6 = about $9. The zone is paid from credits; the registration (and any tax) goes on the card.
 
 **Free subdomain services** (checked 2026-12-07): is-a.dev allows NS records only when its supported record types are not enough, only after you have had an is-a.dev subdomain for 30 days, and case by case. So it can't delegate a Route 53 zone for this course.
+
+**More domain facts** (checked 2026-12-07 for stage 6):
+- Route 53's cheapest endings, from the price API: `.click` $3, `.link` $5, then `.fyi`, `.eu`, `.in` and `.me.uk` at $8. Renewal costs the same.
+- Privacy protection (contact details hidden in WHOIS): supported for `.click`, not for `.in` (Route 53's TLD pages).
+- `.click` reputation: Spamhaus has listed it among the most abused endings since 2016 (fourth worst in 2016; 127,430 abuse-linked domains in Q2 2023). Some company networks and mail filters block it. Fine for a course site.
+- Free options:
+  - eu.org is free and delegates, but approval takes weeks to months by forum reports, with some still waiting after years.
+  - DigitalPlat (`dpdns.org`, `qzz.io`) is free and delegation-only, but its `us.kg` namespace was suspended for abuse, which takes every name under it down.
+- `frontend-devops.click` was available (`check-domain-availability`).
+- Under $1, outside AWS:
+  - Numeric `.xyz` names of 6 to 9 digits (the registry's "1.111B class") cost $0.99 a year, renewal included (gen.xyz pricing page). Registrars set their own price, so check the cart.
+  - First-year promos on `.xyz`, `.site` and `.online` cost $0.75–$1, but renew at $10–40.
+  - Generic endings carry an ICANN fee of $0.20 a year. Some registrars include it in the price; others add it at checkout.
+  - Sources: [gen.xyz pricing](https://gen.xyz/pricing), [tldmon .xyz guide](https://tldmon.com/guides/cheapest-xyz-domain-registrars), [Porkbun cost calculator](https://porkbun.com/about/domain-cost-calculator/xyz), [LowEndBox](https://lowendbox.com/blog/looking-for-a-cheap-domain-and-dont-care-about-the-tld).
+- Namecheap's cart (2026-12-08): a 9-digit `.xyz` for $0.85, renewal $0.85 a year, labelled "PREMIUM" (the registry's price tier), with free privacy.
+- Registry lookups for `.xyz`: RDAP at `https://rdap.centralnic.com/xyz/domain/<name>`. It shows the status, dates, registrar and name servers; contact data is redacted.
+- The `.xyz` registry's own servers (`y.nic.xyz` and others) answer with the delegation, cache-free: `nslookup -type=NS <name> y.nic.xyz`. On 2026-12-09 they gave Namecheap's `dns1/dns2.registrar-servers.com` with TTL 3600 (1 hour); Namecheap's servers give TTL 1800. So after a name server change, resolvers may keep the old answer for up to about an hour.
+- No source says AISPL (India) accounts can't register domains. Some new accounts hit a verification hold; the fix is a free Billing support case ("Domain Registration Issue").
+- Sources:
+  - Route 53 docs: [.click](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/click.html), [TLDs without privacy protection](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/privacy-protection-tld-support.html), [registering a domain](https://github.com/awsdocs/amazon-route53-docs/blob/master/doc_source/domain-register.md)
+  - [Spamhaus TLD statistics](https://spamhaus.org/statistics/tlds)
+  - [eu.org approval thread](https://forum.infinityfree.com/t/time-taken-to-get-eu-org-domain-approval/92362)
+  - [DigitalPlat FreeDomain README](https://raw.githubusercontent.com/DigitalPlatDev/FreeDomain/main/README.md)
+  - [re:Post: registration blocked on a new account](https://repost.aws/questions/QU6OG4FK23Rjice3FEteu-jg/cannot-register-domain-in-route-53-support-case-unanswered-for-7-days-on-a-new-account)
 
 ## 7. AWS account facts
 

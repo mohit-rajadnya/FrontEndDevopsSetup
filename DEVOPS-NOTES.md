@@ -398,3 +398,40 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - Security headers come from a response headers policy (HSTS, nosniff, `DENY` frames, referrer policy, strict CSP). No code runs.
 - HTTP redirects to HTTPS; HTTP/2, HTTP/3 and compression are on. A TLS 1.2 minimum needs our own certificate (stage 6).
 - Price class 200 includes India; inside the free allowance it costs the same as class 100.
+
+### Part 3: The `prod` folder, apply `dev`, proofs
+
+**Worked on:** added `infra/envs/prod` (plan only), merged PR #6, applied `dev` from `main` (11 added), uploaded the stage 1 build by hand, and saw every proof pass.
+
+**Know:**
+- `prod` is the same module with its own state key and a few visible differences. It changes only through the pipeline (stage 8), never from a laptop.
+- Upload order: hashed assets first (`max-age=31536000, immutable`), then `index.html` and the other entry files (`no-cache`).
+- Reading `curl -I`: `x-cache` says Hit or Miss; `Age` says how long the copy has been cached; `X-Amz-Cf-Pop` names the edge location (`BOM78` is Mumbai). An edge location has many servers, so the first request or two can miss.
+- Failing on purpose is part of the proof: the S3 URL gives 403, and a missing file gives 404.
+- After any infrastructure change, `terraform plan -destroy` on `dev` must list everything with no error: teardown still works.
+- If the app changes: a server-rendered app (Next.js with SSR, for example) needs compute behind CloudFront (Lambda or containers), not a bucket, and the page-route function goes away. Its inline scripts would also need extra work (nonces) to pass a strict CSP.
+
+**Questions:**
+- *Why upload by hand?* The pipeline that deploys arrives in stages 8–10. This is a one-time test on `dev`, for the course only.
+- *Is a hand upload standard?* No. Teams deploy through a pipeline (build once, store with its commit, sync, clear the cache), so they know what is live and can roll back. The `aws s3 sync` command itself is standard: the pipeline runs it.
+- *How do engineers remember CLI options?* They don't. They write a command into a script or pipeline once, look options up (`aws s3 sync help`), and remember the shape and the reasons.
+
+## Stage 6: Domain, certificate, DNS
+
+### Before part 1: Buying the domain
+
+**Worked on:** compared domain options and bought `163259874.xyz` at Namecheap for $0.85 a year (renewal the same). DNS will live in Route 53.
+
+**Know:**
+- Three roles: the registry runs the ending (`.xyz`), the registrar sells you the name (Namecheap), and DNS can be hosted anywhere (Route 53). Four NS records at the registrar connect them.
+- Route 53 has one fixed price per ending, renewal included (cheapest: `.click` at $3). Other registrars sell first-year deals that renew higher, so check both prices.
+- Buy domains by hand, not with Terraform: contact details are personal data, and a destroy must never delete a domain. Turn on two-factor login at the registrar.
+- AWS credits never pay for domains.
+- Cheap endings work the same, but some company networks block often-abused ones (`.click`, `.xyz`).
+
+**Questions:**
+- *Why is Route 53's cheapest domain $3?* One fixed price per ending and no deals; `.click` is the lowest of its 413 endings.
+- *Which sites are genuine?* ICANN-accredited registrars, such as Porkbun, Namecheap or Spaceship. Not Cloudflare Registrar for this: it forces Cloudflare's DNS.
+- *Free domains or credits for a month?* No. Domains are sold by the year, and credits don't pay for them. Free services are slow (eu.org) or risky (DigitalPlat).
+- *Can a friend's project use this domain?* Yes, through subdomains. For another AWS account, hand over a subdomain with 4 NS records. Keep the domain renewed, serve HTTPS on every name (HSTS), and remember that subdomains share the parent's cookies.
+- *Does a cheap domain support subdomains?* Yes. Subdomains are records in your own zone; the price doesn't matter.
