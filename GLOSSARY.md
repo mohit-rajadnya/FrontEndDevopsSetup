@@ -124,4 +124,12 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | SOA record (start of authority) | The first record in every zone. It names the zone's main name server, so it shows which DNS service is really answering for a domain | 6 |
 | Zone apex | The domain itself, with nothing in front: `163259874.xyz`. `dev.163259874.xyz` is a subdomain | 6 |
 | Computed attribute | A value the platform decides when it creates a resource, such as a zone's ID and name servers. The plan shows it as `(known after apply)`; after the apply it is in the state. The provider docs list them under "Attribute Reference" | 6 |
+| TLS certificate | A file that proves a server may use a name, signed by an authority that browsers trust. Without one for our name, browsers refuse HTTPS to it | 6 |
+| ACM (AWS Certificate Manager) | The AWS service that issues and renews TLS certificates. Public ones are free. CloudFront uses only certificates from us-east-1 | 6 |
+| DNS validation | How ACM checks that we control a name: it asks for a CNAME record with a random name and value, and looks it up. It looks again before every renewal, so the record stays | 6 |
+| CNAME record | A DNS record that says "this name is another name; ask about that one". Not allowed on the apex | 6 |
+| A and AAAA records | DNS records that give a name's IPv4 address (A) or IPv6 address (AAAA) | 6 |
+| Alias record | Route 53's own record that points a name at an AWS resource, such as a CloudFront distribution. It answers with the target's current addresses, works on the apex, and queries for it are free | 6 |
+| SNI (Server Name Indication) | The browser sends the site's name at the start of the TLS handshake, so one IP address can serve many certificates. CloudFront's `sni-only` is free | 6 |
+| Security policy (CloudFront) | A named set of TLS versions and ciphers that CloudFront accepts from browsers, such as `TLSv1.2_2021` | 6 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |

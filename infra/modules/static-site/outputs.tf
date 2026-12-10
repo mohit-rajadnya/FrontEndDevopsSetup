@@ -9,6 +9,6 @@ output "distribution_id" {
 }
 
 output "distribution_domain" {
-  description = "The site's address until stage 6 gives it a name."
+  description = "CloudFront's own name for the distribution. It keeps working next to our name."
   value       = aws_cloudfront_distribution.site.domain_name
 }

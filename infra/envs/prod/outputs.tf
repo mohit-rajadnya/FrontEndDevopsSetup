@@ -5,6 +5,11 @@ output "site_bucket" {
 
 output "site_url" {
   description = "The prod site."
+  value       = "https://${local.domain_name}"
+}
+
+output "cloudfront_url" {
+  description = "The same site by CloudFront's own name. If this works and site_url doesn't, look at DNS."
   value       = "https://${module.site.distribution_domain}"
 }
 
