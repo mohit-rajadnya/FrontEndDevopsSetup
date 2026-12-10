@@ -66,6 +66,7 @@ data "aws_cloudfront_cache_policy" "disabled" {
 
 resource "aws_cloudfront_distribution" "site" {
   comment             = "${var.project} ${var.environment}"
+  aliases             = [var.domain_name] # our name, next to CloudFront's own *.cloudfront.net name
   enabled             = true
   is_ipv6_enabled     = true
   http_version        = "http2and3"
@@ -116,9 +117,12 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # The shared *.cloudfront.net certificate. Stage 6 swaps in our own, which also
-  # allows the TLS 1.2 minimum.
+  # Our own certificate (domain.tf). Only with it does the TLS minimum apply.
+  # sni-only is free; "vip" (dedicated IPs) costs extra every month.
+  # TLSv1.2_2021: TLS 1.2 and 1.3 only, with modern ciphers.
   viewer_certificate {
-    cloudfront_default_certificate = true
+    acm_certificate_arn      = aws_acm_certificate_validation.site.certificate_arn # waits until issued
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
   }
 }

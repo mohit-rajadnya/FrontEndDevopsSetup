@@ -25,7 +25,7 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 | ~~How `prod` buckets are protected from destroy~~ | Stage 5 | Decided: D-024 |
 | ~~CloudFront price class: 100 (no India) or 200 (with India)~~ | Stage 5 | Decided: D-024 |
 | ~~Domain: a cheap domain from another registrar, or theory~~ | Stage 6 | Decided: D-025 |
-| Where `prod` and `dev` live: the apex or `www`, and HSTS on subdomains | Stage 6, part 2 | |
+| ~~Where `prod` and `dev` live: the apex or `www`, and HSTS on subdomains~~ | Stage 6, part 2 | Decided: D-027 |
 | The `plan` role and the state lock | Stage 7 | |
 | How old hashed files are cleaned up | Stage 10 | |
 | Smoke test: curl only, or a real browser | Stage 10 | |
@@ -339,3 +339,20 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
   - One pull request, with the zone applied from the branch before the merge. Some teams work this way (with Atlantis, for example), but this course applies from `main`.
 - Why: Safe: a `dev` or `prod` destroy can't delete the zone, because their states don't contain it, and a plan that would delete it is refused. Recoverable: a re-created zone gets 4 new name servers, so the domain would go dark until someone fixed Namecheap by hand and the 1-hour registry cache ran out. Operable: DNS changes rarely, and in most companies a platform or network team owns it, so it gets its own folder.
 - How to change it later: removing the protection means editing the literal in `zone.tf` on purpose. To move the zone to another folder, move it in the state (`removed` and `import` blocks); never destroy and re-create it.
+
+### D-027: Names, certificates and the TLS policy
+- Date and stage: 2026-12-09, stage 6, part 2. The tutor chose them at express pace (D-023); the learner can overrule any of them.
+- Decision:
+  - `dev` lives at `dev.163259874.xyz`, `prod` at the apex `163259874.xyz`. No `www` for now.
+  - One ACM certificate per environment, for exactly its own name, made inside the site module and validated by DNS. The validation record stays for good.
+  - The certificate goes to us-east-1 through provider 6's per-resource `region` argument, not through a second, aliased provider.
+  - `sni-only`, and the security policy `TLSv1.2_2021`.
+  - Alias records, A and AAAA, point each name at its distribution.
+- Options we looked at:
+  - Names: `prod` on `www` with nothing on the apex.
+  - One wildcard certificate (`*.163259874.xyz`) in `infra/dns`, shared by both environments.
+  - A second provider with `alias = "us_east_1"` passed into the module (the older pattern, and the first plan in TUTOR-NOTES).
+  - `TLSv1.2_2025`: the same as `TLSv1.2_2021` without the ChaCha20 ciphers; for FIPS-style rules. `TLSv1.3_2025`: TLS 1.3 only, which cuts off clients that only speak TLS 1.2.
+- Why: Safe: a `dev` teardown removes only `dev`'s certificate and records, and TLS 1.0 and 1.1 are refused. HSTS with `includeSubDomains` on the apex makes every subdomain HTTPS-only in browsers that visited `prod`. Operable: the apex is the name people type; ACM renews the certificates by itself while the validation records exist; one provider keeps the tags and the account guard in one place; the `cloudfront_url` output tells a DNS problem from a CloudFront problem. Cost: certificates, SNI and alias queries are free. A shared wildcard would tie `dev` and `prod` together, and an ACM certificate can't be used from another AWS account (stage 13).
+- The price: a friend's project on a subdomain must serve HTTPS too (HSTS). Two certificates to watch instead of one.
+- How to change it later: change a name in the environment's `locals.tf`. The plan replaces that certificate (the new one is issued before the old one goes) and moves the records. Adding `www` means a second name on `prod`'s certificate and a redirect.
