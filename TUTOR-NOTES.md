@@ -64,7 +64,7 @@ Follow `prompt.md` "How to start". Prepared material for each step:
 | 7 | 9 the IAM roles, used by 6 the deploy job and by CI |
 | 8 | 9 Terraform, now run by the pipeline |
 | 9 | 3 tag, 4 build once, 5 artifact bucket |
-| 10 | 6 deploy job, which writes to 8 and invalidates 7 |
+| 10 | 6 deploy job, which writes to 8 (no invalidation of 7: D-036) |
 | 11 | 10 Operate, and WAF on 7 |
 | 12, 13 | 10 Operate |
 
@@ -252,8 +252,12 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - **2026-12-09, part 2 written** (express): `domain.tf` in the module (zone data source by name, certificate with `region = "us-east-1"`, validation record, validation wait, A and AAAA aliases), `aliases` and `viewer_certificate` in `cloudfront.tf`, `zone_name`/`domain_name` variables, env `locals` and outputs (`site_url` = the domain, new `cloudfront_url`). D-027. `fmt` and `validate` clean. Tutor's read-only plans: `dev` 5 to add, 2 to change; `prod` 16 to add, on the apex.
   - The second change in `dev` is the bucket policy: `aws_iam_policy_document.site` reads the distribution, which has pending changes, so the read waits for the apply. Harmless (same text); the plan after the apply says "No changes". A good plan-reading lesson; not worth rewriting stage 5's policy as `jsonencode`.
   - Apply gate: apply `dev` only after `1.1.1.1` shows the `awsdns` SOA. Otherwise ACM may get Namecheap's NXDOMAIN for the validation name and cache it (Namecheap's SOA TTL is 3601 s), and the 75-minute validation wait could run out.
-  - After the apply: `plan -destroy` on `dev` should list 16 to destroy (11 + 5), with no error. Proofs: `https://dev.163259874.xyz` 200 with the headers; `http://` gives 301 to `https://`; TLS 1.1 refused. Test TLS 1.1 with Windows' own curl (`/c/Windows/System32/curl.exe`, Schannel): Git's curl uses OpenSSL 3, which refuses TLS 1.1 by itself, so its error would prove nothing. Try it read-only first.
+  - After the apply: `plan -destroy` on `dev` should list 16 to destroy (11 + 5), with no error. Proofs: `https://dev.163259874.xyz` 200 with the headers; `http://` gives 301 to `https://`; TLS 1.1 refused. ~~Test TLS 1.1 with Windows' own curl~~ Corrected 2026-12-12: on this laptop both curls use Schannel, and their TLS 1.1 error (`SEC_E_UNSUPPORTED_FUNCTION`) doesn't say who refused. Use Git's `openssl s_client` instead (RESEARCH section 9).
   - Stages 7 and 8: the pipeline's roles now also need ACM (us-east-1) and Route 53 rights: the plan role reads both; the deploy roles change records and certificates.
+- **2026-12-12, part 2 applied.** PR #8 squash-merged as `a1ef6d1`. The learner applied `dev` from `main`: `5 added, 1 changed` (the bucket policy's update became a no-op during the apply; RESEARCH section 3). The tutor's AWS session had expired, so only public checks so far, all passing: `y.nic.xyz` lists the 4 `awsdns` names and `1.1.1.1` gives `awsdns-hostmaster.amazon.com` (part 1's proof); `dev.163259874.xyz` has A and AAAA records (CloudFront addresses); HTTPS 200 with the five headers (POP `BOM78`); HTTP 301 to `https://dev.163259874.xyz/`; `openssl -tls1_2` connects with `CN=dev.163259874.xyz`, `Verification: OK`; `-tls1_1` gets alert 70 (`protocol version`).
+  - The proof for the learner uses `openssl s_client`. The "wrong reason" lesson: without `-cipher 'DEFAULT@SECLEVEL=0'`, OpenSSL 3 fails by itself with `no protocols available`, before CloudFront is even asked. A negative test must fail for the reason it claims.
+  - Done after the learner's `aws login` (2026-12-12): `terraform plan` "No changes", `plan -destroy` 16 with no error, the certificate's status, renewal eligibility and three tags (us-east-1). Then DEVOPS-NOTES part 2 and close stage 6.
+- **2026-12-12, stage 6 closed.** The learner's proofs matched exactly, including alert 70. The tutor's checks after `aws login`: identity `mohit-admin`. The certificate is `ISSUED`, validation `SUCCESS`, renewal `ELIGIBLE`, in use by `E5GR88M0NIYIQ`, with the three tags (`environment = dev`). It was created 2026-12-10 22:32 IST, so the apply ran that day, and it expires 2027-06-26 (198 days). The distribution is `Deployed` with alias `dev.163259874.xyz`, `sni-only`, `TLSv1.2_2021`. Zone records: NS, SOA, A, AAAA and one validation CNAME. `dev` plan "No changes"; `plan -destroy` 16, exit 0; `infra/dns` "No changes". ACM renews 198-day certificates from 45 days before expiry, only while the CNAME resolves publicly and the certificate is in use (RESEARCH section 3). No language note (COURSE.md has none for stage 6); no stage question (express).
 
 ### Stage 7. Keyless AWS login (tutor writes; learner runs it, then tries to break it)
 - Check the GitHub limits again first (`RESEARCH.md` section 8).
@@ -268,19 +272,69 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
   - Stage 3 sets "Require approval for all external contributors" (today's default only covers first-time contributors).
   - Optional proof here: fork the repo into a free organization the learner owns, open a pull request from it, and check whether the `plan` job gets AWS credentials. `github/actions-oidc-debugger` shows the claims.
   - Keep the `plan` role read-only, and remember that the state it can read may hold sensitive values.
+- **2026-12-12 (express), session 10: stage 7 started.** Pre-checks (RESEARCH section 8, stage 7 block):
+  - `use_immutable_subject: true`, prefix `repo:mohit-rajadnya@72739396/FrontEndDevopsSetup@1472735240`.
+  - The AWS session was valid (`mohit-admin`).
+  - GitHub 2FA: still unchecked. `gh api user` returns `null` for it (no `user` scope). The learner must confirm it before the apply.
+  - **The account already has the GitHub OIDC provider** (2026-08-26, no tags). So `infra/bootstrap` reads it with a data source and a postcondition (D-028), and never creates it.
+  - **The provider is also used by `github-actions-shiptrack`**: `StringLike` `repo:Manas-Rajadnya@195550427/shiptrack@1321421485:*`, another GitHub account's repository, any branch or pull request, with `AmazonEC2ReadOnlyAccess`. Last used 2026-08-26.
+    - Told the learner as a finding; deleting the role is their call.
+    - Warn every time: never delete the provider while cleaning up shiptrack, because our roles use it.
+    - It is a good live example of the `:*` anti-pattern.
+  - Facts checked: GitHub limits (Free, public repo: environments, reviewers and admin-bypass setting all available); configure-aws-credentials is now **v6.3.2** (`dc15517b…`).
+  - **"Protected branches only" counts classic branch protection only, not rulesets.** With no classic rule, all branches can deploy. Use an explicit `main` rule (part 2).
+- **Parts** (express, one PR for the stage; the stage 6 closing notes on `main` go into it):
+  1. **AWS half: written 2026-12-12.** `infra/bootstrap/pipeline_roles.tf` holds the provider data source, three roles, and trust with exact `sub` (`StringEquals`), plus `ref = refs/heads/main` for the deploy roles. `pipeline_permissions.tf` holds the permissions (D-028), `-lock=false` for `plan` (D-029), and the two `*_exclusive` resources. `outputs.tf` gets `pipeline_role_arns`.
+     - `fmt` and `validate` clean. The tutor's read-only plan (`-lock=false`): **12 to add, 0 to change, 0 to destroy**.
+     - Access Analyzer: no findings on the 3 permission policies. On the trust policies, an informational `CONFIRM_AUDIENCE_CLAIM_TYPE`, plus `SPECIFIC_GITHUB_REPO_AND_BRANCH_RECOMMENDED` on `plan` only: pull requests have no fixed branch; read-only role. That warning is why the deploy roles got `ref`.
+     - IAM policy simulator: 24 cases, all as designed. Examples: dev → prod distribution `explicitDeny`; dev → apex record `implicitDeny`; prod → apex NS `implicitDeny`; plan → lock write `implicitDeny`; dev → `iam:AttachRolePolicy` `implicitDeny`.
+     - A Windows lesson: the CLI splits a `file://` value for a list parameter (`--policy-input-list`) at commas. Wrap the policy in a JSON list.
+  2. **GitHub half: written 2026-12-12** (`infra/github/environments.tf`, D-030). `dev` and `prod` via `for_each`. Both deploy only from `main` (custom rule, not "protected branches"). `prod` has the learner as reviewer (`data "github_user"` by name gives 72739396); `prevent_self_review = false`; `can_admins_bypass = false` (provider default `true`).
+     - Provider 6.13.0 docs live under `docs/resources/` and `docs/data-sources/` (not `website/docs/`).
+     - The repository had no environments before.
+     - `fmt` and `validate` clean. The tutor's read-only plan: **4 to add, 0 to change, 0 to destroy**.
+  3. **Proof workflow: written 2026-12-12** (`.github/workflows/oidc-proof.yml`).
+     - `dev` and `prod` use configure-aws-credentials v6.3.2 and print `get-caller-identity` and the key prefix (ASIA = temporary).
+     - The `refused` matrix (`deploy-prod`, `deploy-dev`, `plan`) has no environment and does the two calls by hand: it gets the token with curl (masked), prints the claims `{sub, aud, ref, environment}`, then calls `aws sts assume-role-with-web-identity` and passes only if stderr says "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+     - The `prod` job uses the same ARN and succeeds, so the refusal is proved to come from the trust policy, not from a wrong ARN (the stage 6 "right reason" lesson).
+     - `defaults.run.shell: bash` for `pipefail` (the "Things to revisit" item).
+     - Runner image `ubuntu-26.04` (20261129) has AWS CLI 2.42.5, jq 1.8.1 and curl. No actionlint on the laptop.
+     - Order after the merge: apply `infra/bootstrap`, then `infra/github`, then run the workflow. A job that names a missing environment makes GitHub create it with no rules. The `ref` check in AWS would still refuse a non-`main` run.
+     - The original plan for part 3, kept for reference: `workflow_dispatch` only. Jobs:
+     - `dev`: `environment: dev`, prints the identity.
+     - `prod`: waits for approval, then prints the identity.
+     - `prod` role without the environment: expected refusal, asserted by a later step.
+     - `plan` role outside a pull request: expected refusal, asserted.
+     - Settings: `permissions: id-token: write, contents: read`; v6.3.2 pinned by SHA; `allowed-account-ids`; `aws-region: ap-south-1`; role ARNs in the YAML (the ID is public, D-021); no account-ID masking. The `plan` role's positive path is proved by stage 8's first pull request plan.
+     - Then: PR → merge → `aws login` → apply `infra/bootstrap` (12 added) → apply `infra/github` → `gh workflow run` → approve `prod`.
+     - A refused login shows the real subject in CloudTrail (`AssumeRoleWithWebIdentity`, us-east-1? check the region it logs to).
+- **Follow-ups for later stages** (all handled 2026-12-14 in PR 1 of the runbook, D-032):
+  - Stage 8: the `plan` role reads only `envs/dev` and `envs/prod` state, so pull request plans cover only those two folders. `infra/bootstrap`, `infra/github` and `infra/dns` stay laptop-only.
+  - Stages 9 and 10: the artifact bucket statements go into `pipeline_permissions.tf`. Done: a new `publish` role writes; the deploy roles read (`prod`: `releases/` only).
+  - Stage 13: the nightly drift `plan` runs on `schedule` (subject `ref:refs/heads/main`). Done: `plan` trusts that subject too.
+- **2026-12-14, session 11 ("single go", D-031): stage 7's PR grew.** PR 1 now also carries every laptop-applied change the later stages need: `publish` role, artifact/log/alarm/WAF/SSM permissions, the write-once bucket rule, the SSM parameter, the tag ruleset, Dependabot alerts and security updates, `security_and_analysis`. `oidc-proof.yml`: `refused` is now `deploy-prod` and `deploy-dev` only (plan trusts main now); new `main-roles` matrix proves `plan` can't write state and `publish` can't upload to `releases/` without `If-None-Match`. The tutor's read-only plans: bootstrap **17 to add, 1 to change**; github **7 to add**. 20 simulations as designed (RESEARCH section 10).
+  - IAM Policy Autopilot (the aws-iam skill's preferred way to derive a Terraform role's actions from a plan JSON) needs uv or Python. Neither is on this laptop, and the learner runs installs, so the Service Authorization Reference was used. Offer it later as an optional tightening.
 
 ### Stage 8. Terraform in the pipeline (learner, with hints)
 - Pitfalls to let the tool show: the plan comment fails without `pull-requests: write`; a lock file without Linux checksums; the `plan` role and the state lock.
 - Hints, only if asked: a `concurrency` group per environment with `cancel-in-progress: false`; `-input=false`; `-detailed-exitcode`. A saved plan file can contain sensitive values, so keep its artifact retention short.
+- **Written by the tutor 2026-12-14 (single go):** `infra.yml` (D-033), plus `cloudfront.tf` (Permissions-Policy header = the proof change; `web_acl_id = local.web_acl_arn`) and a dormant `waf.tf` in the same PR because both touch `cloudfront.tf`.
+  - Expect on the PR: dev **0 to add, 1 to change** (the headers policy). prod: everything to create, because prod has never been applied (the first prod apply makes the bucket, distribution, certificate and DNS: 10 to 20 minutes after approval). Until the first prod deploy (PR 3), `https://163259874.xyz/` answers 404 with the security headers.
+  - Known noise: when the distribution itself changes (WAF on), the site bucket policy shows "update in-place": its data source is read during apply. The JSON comes out the same.
+  - Watch for: the plan comment step (needs `pull-requests: write`, set); a Dependabot PR that touches `infra.yml` skips the plan job (no OIDC for Dependabot).
 
 ### Stage 9. Version, build once (learner)
 - Pitfalls to let the tool show: `git describe` fails on a shallow checkout, because it needs history and tags; `git describe` fails before the first tag exists, so the version needs a fallback; creating a tag needs `contents: write`.
 - Discuss: no dependency cache in the release workflow (cache poisoning), or a restore-only cache. Extra protection for "never overwritten": `RESEARCH.md` section 9.
+- **Written by the tutor 2026-12-14 (single go, D-034, D-035):** `build.yml` (reusable: version, test, build, stamp `build-info.json`, drop `config.json`, zip, upload with SHA-256; releases with `--if-none-match '*'`), `app-main.yml` (merge → build → dev), `release.yml` (build → tag via API → dev → prod with approval). `fetch-depth: 0` and the no-tag fallback are in. The version input reaches bash only through `env`.
+  - Proof path: two releases (1.0.0, 1.0.1) → two folders; the same version again → red at "Upload the artifact" with the 412 message; moving the tag → GH013.
+  - Watch for: the first `app-main` run deploys `builds/<sha>` to dev with version `0.0.0-g<sha>` (no tag yet). If the tag step fails after the upload, the fix is a hand-made tag, not a re-run.
 
 ### Stage 10. The deploy job (learner, with hints)
 - Upload order: hashed files first, with a one-year immutable cache. Then `index.html` and `config.json`, with no cache. No `--delete`, so open browser tabs keep working. Agree how old hashed files are cleaned up.
 - From Git Bash, invalidation paths need `MSYS_NO_PATHCONV=1`.
 - Smoke test: curl reads `/config.json` and the version file (see the cross-stage thread). A real browser test with Playwright is optional.
+- **Written by the tutor 2026-12-14 (single go, D-036, D-037):** `deploy.yml` (reusable + manual = rollback; inputs checked; prod takes `releases/` only; download with checksum; writes `config.json`; uploads assets → others with `--delete` excluding assets → `config.json` → `index.html`; no invalidation; smoke test; rollback hint on failure) and `scripts/smoke-test.sh` (four 200s, six headers, env, version; run with `bash` so the executable bit doesn't matter).
 
 ### Stage 11. Logs, alarms, WAF (tutor writes the Terraform; learner sets the thresholds)
 - Region (D-003): everything in this stage that belongs to CloudFront goes through the `us_east_1` provider: the alarms, the SNS topic and subscription, the log delivery, the log bucket and WAF.
@@ -290,6 +344,10 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - Scheduled smoke test: a GitHub Actions `schedule`, free on a public repo. In a public repo, scheduled workflows are switched off after 60 days without activity. CloudWatch Synthetics costs money; skip it.
 - WAF: scope `CLOUDFRONT`, in us-east-1, behind a variable that is off by default. D-002: build it for real. Say the cost first. Turn it on for the `dev` proof only, with a pull request, then off again with a second one. Keep the burst test small and on `dev` only.
 - Discussion: CloudFront flat-rate plans (`RESEARCH.md` section 7).
+- **Written by the tutor 2026-12-14 (single go, D-038 to D-040):** `logging.tf` (log bucket per env in ap-south-1, 30 days, not 90: logs hold IPs; delivery source/destination/delivery in us-east-1 via the provider's `region` argument), `monitoring.tf` (SNS topic + email subscription, two metric-math alarms with a 20-request guard), `waf.tf` (dormant; rate limit 100/60 s + AWS common rules), env `main.tf` reads `/frontend-devops/alarm-email` from SSM, `smoke.yml` every 6 hours.
+  - Expect on the PR: dev and prod **13 to add** each (6 log bucket, 3 delivery, 2 SNS, 2 alarms).
+  - Proofs: 60 requests to `/missing-N.js` on dev → ALARM email in 5 to 10 minutes, then OK; a curl with a unique user agent found in the log files; WAF PR (dev only; prod plan "no changes" so no approval) → 300-request burst shows 403s (which also trip the 4xx alarm).
+  - Risks not proven yet: an IAM action the log delivery needs that isn't listed (watch `apply dev` for AccessDenied on `logs:` or `s3:`); AWS adding its own statement to the log bucket policy (the next plan would show it).
 
 ### Stage 12. Incident drills
 - Open `INCIDENTS.md` only now. Nothing about it is written here.
@@ -300,4 +358,9 @@ Record it honestly. For a part done as theory: status "theory only" and proof "n
 - Dependabot for `npm`, `github-actions` and `terraform`. Dependency review, free on public repos. Secret scanning with push protection (check the defaults again).
 - Nightly drift check: `terraform plan -detailed-exitcode`. Exit code 2 means drift.
 - Teardown proof: `aws resourcegroupstaggingapi get-resources --tag-filters Key=environment,Values=dev` returns nothing, run once with `--region ap-south-1` and once with `--region us-east-1` (D-003). Remember the resources that cannot carry tags.
+  - Resource Explorer is on in this account (RESEARCH section 7, 2026-12-14). Its four indexes are `LOCAL`, with no aggregator, and the views in us-east-1 and ap-south-1 are not set as the default. So `aws resource-explorer-2 search --view-arn <view> --query-string "tag:environment=dev"` covers one region at a time. It's a second view only: its index updates with a delay, so the tagging API stays the proof.
+  - At the very end (account close or the course's last day): mention the Resource Explorer indexes. They aren't course resources and carry no course tags, and they cost about 1–2 cents a month through Payment Cryptography calls.
 - Discuss a second account for `prod`: it needs AWS Organizations, which the learner's free plan does not support. The learner upgraded on 2026-12-01, so it is possible now. Default: theory; do it for real only if the learner asks.
+- **Written by the tutor 2026-12-14 (single go, D-041):** `.github/dependabot.yml` (actions + npm; Terraform left out, RESEARCH section 10), `ci.yml` dependency review (in `ci-success`, skipped allowed only off pull requests), `drift.yml` (daily, plan role), `teardown-dev.yml` (confirm input, `terraform-dev` group, empty-state check, tag search with retries). Security settings went into PR 1 (`infra/github/security.tf`, `repository.tf`).
+  - Deliberate drift for the proof: `aws cloudwatch disable-alarm-actions --region us-east-1 --alarm-names frontend-devops-dev-4xx-rate` (dev only), then `drift.yml` red, then `infra.yml` (Run workflow) fixes it.
+  - After teardown: `infra.yml` rebuilds dev (prod "no changes", no approval), a new SNS confirmation email arrives, then `deploy.yml` with the latest release.

@@ -435,3 +435,32 @@ For each stage and part: what we worked on, what a DevOps engineer should know, 
 - *Free domains or credits for a month?* No. Domains are sold by the year, and credits don't pay for them. Free services are slow (eu.org) or risky (DigitalPlat).
 - *Can a friend's project use this domain?* Yes, through subdomains. For another AWS account, hand over a subdomain with 4 NS records. Keep the domain renewed, serve HTTPS on every name (HSTS), and remember that subdomains share the parent's cookies.
 - *Does a cheap domain support subdomains?* Yes. Subdomains are records in your own zone; the price doesn't matter.
+
+### Part 1: The hosted zone and the delegation
+
+**Worked on:** a Route 53 hosted zone in its own Terraform folder (`infra/dns`), protected from destroy. Its 4 name servers were set at Namecheap (Custom DNS).
+
+**Know:**
+- Delegation: the registry (`.xyz`) tells the world which name servers answer for the domain, and you set them at the registrar. Route 53 answers only after the registry publishes them.
+- The change spreads in steps. First the registry's database (RDAP), then its DNS servers, then resolvers once their cached copy expires (the TTL, here 1 hour). Ask the registry's server directly: `nslookup -type=NS <domain> y.nic.xyz`.
+- Keep the zone in its own long-lived folder with `prevent_destroy`, and let environments only read it. A new zone gets new name servers, so recreating it breaks the domain until the registrar is updated.
+- Cost: $0.50 a month per zone (charged in full on creation and on the 1st) and $0.40 per million queries. Alias queries to CloudFront are free.
+
+**Questions:**
+- *Where does `aws_route53_zone` come from, and who gives the 4 name servers and the zone ID?* The AWS provider defines the resource type. Route 53 fills in the ID and name servers when it creates the zone ("known after apply").
+- *Where do the name servers go at Namecheap?* Domain tab → Nameservers → Custom DNS. "Personal DNS Server" is for glue records, which is something else.
+- *`nslookup` still showed Namecheap's servers. Was something wrong?* No. The registry had the change but hadn't published it yet. Nothing to do but wait.
+
+### Part 2: Certificates, names and the TLS minimum
+
+**Worked on:** one ACM certificate per environment (us-east-1, DNS-validated), A and AAAA alias records, and the distribution's own name with a TLS 1.2 minimum. `dev` now runs on `https://dev.163259874.xyz`.
+
+**Know:**
+- CloudFront uses certificates only from ACM in us-east-1. Provider 6 can send one resource to another region with `region`, so no second provider is needed.
+- ACM renews a certificate by itself only while its validation CNAME resolves in public DNS and the certificate is in use. Keep the record forever. Certificates last 198 days now, and the industry limit falls to 47 days by 2029, so renewal must be automatic.
+- One certificate per environment: a `dev` teardown can't break `prod`.
+- Alias A and AAAA records point a name at CloudFront. They work on the apex, follow CloudFront's addresses, and their queries are free.
+- `sni-only` is free; dedicated IPs (`vip`) cost extra every month. Only with your own certificate can you choose the TLS policy (`TLSv1.2_2021`: TLS 1.2 and 1.3).
+- Keep the platform's own URL as an output (`cloudfront_url`). If it works and your name doesn't, look at DNS.
+- A plan can show an update that changes nothing, because a data source is read during the apply. Terraform skips it at apply time, and the next plan says "No changes".
+- A negative test must fail for the reason it claims. OpenSSL 3 refuses TLS 1.1 by itself (`no protocols available`). With `SECLEVEL=0` it does offer TLS 1.1, and CloudFront's alert 70 is the real proof.

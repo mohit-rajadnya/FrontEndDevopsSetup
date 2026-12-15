@@ -132,4 +132,54 @@ The tutor adds a word the first time it explains it. After each stage, try to re
 | Alias record | Route 53's own record that points a name at an AWS resource, such as a CloudFront distribution. It answers with the target's current addresses, works on the apex, and queries for it are free | 6 |
 | SNI (Server Name Indication) | The browser sends the site's name at the start of the TLS handshake, so one IP address can serve many certificates. CloudFront's `sni-only` is free | 6 |
 | Security policy (CloudFront) | A named set of TLS versions and ciphers that CloudFront accepts from browsers, such as `TLSv1.2_2021` | 6 |
+| TLS alert | The message a server sends when it refuses a TLS connection. Alert 70, `protocol version`, means "I don't accept that TLS version" | 6 |
+| No-op (Terraform) | A planned update that turns out to change nothing once every value is known. Terraform skips it during the apply and doesn't count it | 6 |
+| Negative test | A test that expects a failure, such as TLS 1.1 being refused. It must fail for the reason it claims, not because the test tool itself refused | 6 |
+| Managed renewal (ACM) | ACM renews a certificate by itself. For today's 198-day certificates it starts 45 days before expiry, and only while the validation CNAME resolves in public DNS and the certificate is in use | 6 |
+| OIDC (OpenID Connect) | A standard way for one system to prove an identity to another with a signed token. GitHub signs a token for a workflow job; AWS checks the signature | 7 |
+| OIDC provider (in IAM) | The entry in an AWS account that says "trust tokens signed by this issuer", here `token.actions.githubusercontent.com`. An account can have one per issuer URL | 7 |
+| Assume a role | Swap a proof of identity for short-lived credentials of an IAM role. From GitHub the call is `sts:AssumeRoleWithWebIdentity`, with the OIDC token as the proof | 7 |
+| Trust policy | The policy on a role that says who may assume it. The permission policy, a separate one, says what the role may do | 7 |
+| Claim | One fact inside a token, such as `sub`, `aud` or `ref`. A trust policy's conditions can check claims | 7 |
+| Subject (`sub`) | The claim that names the repository and the kind of job, for example `repo:...:environment:prod` or `repo:...:pull_request` | 7 |
+| Audience (`aud`) | The claim that says who the token is for. For AWS it is `sts.amazonaws.com` | 7 |
+| Immutable subject | GitHub's subject format with numeric IDs (`owner@id/repo@id`), the default for repositories made after 15 July 2026. A deleted repository's name can be taken again; its ID can't | 7 |
+| GitHub environment | A named deploy target in a repository, such as `dev` or `prod`, with its own rules: which branches may deploy to it, and who must approve | 7 |
+| Least privilege | Give each identity only the permissions its job needs, on only the resources it needs | 7 |
+| Explicit deny | A `Deny` statement. It always beats any `Allow`. A request that no statement allows is refused too (an implicit deny) | 7 |
+| ABAC (attribute-based access control) | Permissions decided by tags, for example "never touch anything tagged `environment = prod`" | 7 |
+| IAM Access Analyzer policy check | An AWS check that reads a policy and reports errors, security warnings and suggestions, before you use it | 7 |
+| IAM policy simulator | An AWS tool that answers "would this policy allow this action on this resource?" without doing anything | 7 |
+| Required reviewer | A person (or team) who must approve a job before it may enter a GitHub environment. One approval is enough | 7 |
+| Deployment branch rule | An environment's list of branch (or tag) name patterns that may deploy to it. Any other branch is refused before the job starts | 7 |
+| Cost Explorer | AWS's cost report: spending by service, region, day or month, with credits and tax shown as their own lines. The console is the usual way in; each API call costs $0.01 | 7 |
+| Resource Explorer | An AWS service that indexes the resources in an account so you can search them, for example by tag. Free itself, but its indexer's calls can be billed by the services it reads | 7 |
+| Service-linked role | A role that an AWS service creates and uses itself, to act in your account for you. Its name starts with `AWSServiceRoleFor` | 7 |
 | Data localization | A rule that some data must be stored inside one country. For example, India's central bank (RBI) requires payment data to be stored only in India | — |
+| Saved plan (plan file) | `terraform plan -out=tfplan` writes the plan to a file; `terraform apply tfplan` applies exactly that, nothing else. The file holds every value in clear text | 8 |
+| Reusable workflow | A workflow other workflows call like a function (`on: workflow_call`, `uses: ./.github/workflows/x.yml`), with inputs and outputs. Here: `build.yml` and `deploy.yml` | 9 |
+| Semantic version | `MAJOR.MINOR.PATCH`, like 1.4.2: major = breaking change, minor = new feature, patch = fix | 9 |
+| Release tag | A git tag such as `v1.0.0` that names the commit a version was built from. A tag ruleset stops it being moved or deleted | 9 |
+| Conditional write (`If-None-Match: *`) | An S3 upload that succeeds only if the key doesn't exist yet; otherwise 412 Precondition Failed. Makes "write once" safe even when two jobs race | 9 |
+| Write once (immutable artifact) | A stored version is never replaced: the same version always means the same bytes, so a rollback is exact | 9 |
+| `git describe` | Names a commit after the nearest tag: `v1.0.1-3-g1a2b3c4` = 3 commits after v1.0.1, at commit 1a2b3c4 | 9 |
+| Rollback | Going back to the last good version by deploying its artifact again. Here: `deploy.yml` with `releases/<old version>` | 10 |
+| Invalidation (CloudFront) | Telling CloudFront to drop cached copies before they expire. Not needed when HTML isn't cached and other files get new names per build | 10 |
+| `immutable` (`Cache-Control`) | "This file will never change at this URL": browsers don't even re-check it. Safe only for files whose names change when their content does | 10 |
+| Access log | One line per request: time, client IP, path, status, bytes, user agent. Answers "what did this user get?" | 11 |
+| Standard logging (v2) | CloudFront's access logs, delivered by CloudWatch Logs to S3, CloudWatch Logs or Firehose. Set up with a delivery source, a delivery destination and a delivery | 11 |
+| CloudWatch alarm | A rule that watches a metric and changes state (OK, ALARM) when it crosses a threshold, then runs actions such as "send to this SNS topic" | 11 |
+| Metric math | A formula over metrics inside an alarm, like `IF(requests >= 20, error_rate, 0)` | 11 |
+| SNS topic and subscription | A message channel (topic) and a destination that receives every message (subscription), here an email address that must confirm first | 11 |
+| SSM Parameter Store | AWS's key-value store for settings, like `/frontend-devops/alarm-email`. Terraform and the CLI read it | 11 |
+| Synthetic check | A scripted request made on a schedule from outside, as a user would, to catch an outage when nobody is looking. Here: `smoke.yml` every 6 hours | 11 |
+| WAF (web application firewall) and web ACL | AWS WAF inspects each request before CloudFront serves it. A web ACL is its list of rules plus a default action | 11 |
+| Rate-based rule | A WAF rule that counts requests per IP address over a window (60 to 600 seconds) and blocks an address that goes over the limit | 11 |
+| Managed rule group | A set of WAF rules written and kept up to date by AWS or a vendor, such as `AWSManagedRulesCommonRuleSet` | 11 |
+| Dependabot | GitHub's bot that opens pull requests to update dependencies: routine version updates (`dependabot.yml`) and security updates (alerts with a fix) | 13 |
+| Cooldown (Dependabot) | Days Dependabot waits after a release before proposing it, so a broken or hijacked release is usually pulled first | 13 |
+| Dependency review | A pull request check that lists the dependencies the change adds or updates, and fails on known vulnerabilities | 13 |
+| Secret scanning and push protection | GitHub searches the code for keys and tokens; push protection refuses a push that contains one | 13 |
+| Drift detection | Running a plan on a schedule to find changes made outside Terraform (for example in the console) | 13 |
+| Teardown | Deleting a whole environment, then proving nothing is left. Possible only when everything is in code | 13 |
+| Resource Groups Tagging API | An AWS API that finds resources by tag in one region (`aws resourcegroupstaggingapi get-resources`). Used to prove a teardown left nothing | 13 |

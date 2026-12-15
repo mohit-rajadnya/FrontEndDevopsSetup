@@ -75,7 +75,7 @@ resource "aws_s3_bucket_ownership_controls" "this" {
 
 # The policy text, built from HCL. This data source calls no AWS API: it only
 # writes and checks the JSON. A Deny for "*" is not "public" to S3; only Allows are.
-data "aws_iam_policy_document" "https_only" {
+data "aws_iam_policy_document" "bucket" {
   for_each = aws_s3_bucket.this
 
   statement {
@@ -99,14 +99,50 @@ data "aws_iam_policy_document" "https_only" {
       values   = ["false"] # i.e. the request came over plain HTTP
     }
   }
+
+  # Stage 9, artifacts bucket only: a release is written once, never replaced.
+  # S3 refuses any upload to releases/ that lacks "If-None-Match: *", the
+  # header that means "only if this key doesn't exist yet". With it, a second
+  # upload of the same version fails with 412 Precondition Failed.
+  # This binds every caller, admins included.
+  dynamic "statement" {
+    for_each = each.key == "artifacts" ? [each.value.arn] : []
+
+    content {
+      sid       = "ReleasesAreWriteOnce"
+      effect    = "Deny"
+      actions   = ["s3:PutObject"]
+      resources = ["${statement.value}/releases/*"]
+
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+
+      # The header is missing ...
+      condition {
+        test     = "Null"
+        variable = "s3:if-none-match"
+        values   = ["true"]
+      }
+
+      # ... on a request that creates the object (PutObject, or the end of a
+      # multipart upload). The multipart steps before it can't carry the header.
+      condition {
+        test     = "Bool"
+        variable = "s3:ObjectCreationOperation"
+        values   = ["true"]
+      }
+    }
+  }
 }
 
-# Attach it. Stage 9 adds the artifact rules to this same document.
+# Attach it.
 resource "aws_s3_bucket_policy" "this" {
   for_each = aws_s3_bucket.this
 
   bucket = each.value.id
-  policy = data.aws_iam_policy_document.https_only[each.key].json
+  policy = data.aws_iam_policy_document.bucket[each.key].json
 
   # S3 rejects two settings changes on one bucket at the same moment, and the
   # provider doesn't retry that here. So the public access block goes first.
