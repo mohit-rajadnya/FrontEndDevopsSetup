@@ -34,3 +34,27 @@ resource "github_repository_ruleset" "main" {
     }
   }
 }
+
+# Stage 9: release tags (v1.0.0, v1.0.1 ...). The release workflow creates one
+# per version. After that nobody, admins included, can move or delete it, so a
+# version always names the same commit. The artifact bucket makes the same
+# promise for the files (infra/bootstrap/buckets.tf).
+resource "github_repository_ruleset" "release_tags" {
+  name        = "protect-release-tags"
+  repository  = github_repository.this.name
+  target      = "tag"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["refs/tags/v*"]
+      exclude = []
+    }
+  }
+
+  rules {
+    update           = true # a tag can't be moved to another commit
+    deletion         = true # or deleted
+    non_fast_forward = true
+  }
+}

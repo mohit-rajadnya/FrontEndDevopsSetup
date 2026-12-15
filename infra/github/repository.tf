@@ -30,6 +30,19 @@ resource "github_repository" "this" {
   # GitHub deletes the branch once its pull request is merged.
   delete_branch_on_merge = true
 
+  # Stage 13: secret scanning finds keys and tokens in the code and history;
+  # push protection refuses a push that contains one. Both are on today
+  # (public repositories get them free); written out so turning one off shows
+  # as drift in the next plan.
+  security_and_analysis {
+    secret_scanning {
+      status = "enabled"
+    }
+    secret_scanning_push_protection {
+      status = "enabled"
+    }
+  }
+
   # Net 1: a destroy archives the repository instead of deleting it.
   archive_on_destroy = true
 

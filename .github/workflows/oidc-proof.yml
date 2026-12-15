@@ -1,0 +1,149 @@
+name: OIDC proof
+
+# Stage 7's proof. Run it by hand, from main:  gh workflow run oidc-proof.yml
+# - dev and prod log in to AWS with no stored keys, and print who they are.
+#   prod first waits for your approval.
+# - plan and publish log in from main with no environment, and are refused
+#   what they must never do.
+# - From a job with no environment, both deploy roles are refused.
+# The run is green only if every one of these happens.
+on:
+  workflow_dispatch:
+
+# id-token: write lets a job ask GitHub for an OIDC token. It is the only
+# extra scope: the GITHUB_TOKEN can still only read.
+permissions:
+  contents: read
+  id-token: write
+
+# bash runs every step with "set -eo pipefail": a failure anywhere in a pipe
+# fails the step. GitHub's default shell ignores a failure in the first part.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  dev:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    # GitHub starts this job only from main (D-030). Its token's subject ends
+    # in ":environment:dev", which only deploy-dev trusts (D-028).
+    environment: dev
+    steps:
+      - name: Log in to AWS as deploy-dev, with GitHub's OIDC token
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::175342148773:role/frontend-devops-deploy-dev
+          aws-region: ap-south-1
+          # Stop if the credentials belong to any other account.
+          allowed-account-ids: "175342148773"
+
+      - name: Who am I?
+        run: |
+          aws sts get-caller-identity
+          # Temporary keys start with ASIA; long-lived access keys with AKIA.
+          echo "Key type: ${AWS_ACCESS_KEY_ID:0:4}"
+
+  prod:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    # Waits for your approval before it starts (the wait isn't part of the 5 minutes).
+    environment: prod
+    steps:
+      - name: Log in to AWS as deploy-prod, with GitHub's OIDC token
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::175342148773:role/frontend-devops-deploy-prod
+          aws-region: ap-south-1
+          allowed-account-ids: "175342148773"
+
+      - name: Who am I?
+        run: |
+          aws sts get-caller-identity
+          echo "Key type: ${AWS_ACCESS_KEY_ID:0:4}"
+
+  # The two roles that trust main with no environment (D-032). Each logs in,
+  # then tries the one write it must never make, and passes only if AWS says no.
+  main-roles:
+    name: main, no environment (${{ matrix.role }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # plan is read-only: writing to the state bucket must fail.
+          - role: plan
+            bucket: frontend-devops-tfstate-175342148773-ap-south-1-an
+            key: oidc-proof.txt
+          # publish may add a release only with "If-None-Match: *": an upload
+          # without it must fail, so a release can never be replaced.
+          - role: publish
+            bucket: frontend-devops-artifacts-175342148773-ap-south-1-an
+            key: releases/oidc-proof/build-info.json
+    steps:
+      - name: Log in to AWS as ${{ matrix.role }}
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::175342148773:role/frontend-devops-${{ matrix.role }}
+          aws-region: ap-south-1
+          allowed-account-ids: "175342148773"
+
+      - name: Who am I?
+        run: aws sts get-caller-identity
+
+      - name: Try the forbidden write, and pass only if AWS refuses
+        env:
+          BUCKET: ${{ matrix.bucket }}
+          KEY: ${{ matrix.key }}
+        run: |
+          echo "proof" > "$RUNNER_TEMP/proof.txt"
+          if aws s3api put-object --bucket "$BUCKET" --key "$KEY" \
+               --body "$RUNNER_TEMP/proof.txt" > /dev/null 2> "$RUNNER_TEMP/error"; then
+            echo "AWS let ${{ matrix.role }} write s3://$BUCKET/$KEY: its permissions are too open."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/error"
+          grep -q "AccessDenied" "$RUNNER_TEMP/error"
+          echo "Refused, as it should be."
+
+  # The negative test. Same repository, same branch (main), but no environment,
+  # so the subject ends in ":ref:refs/heads/main", which neither deploy role
+  # trusts. The prod job above uses the same role ARN and succeeds, so a
+  # refusal here comes from the trust policy, not from a wrong ARN.
+  refused:
+    name: refused (${{ matrix.role }}, no environment)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [deploy-prod, deploy-dev]
+    env:
+      ROLE_ARN: arn:aws:iam::175342148773:role/frontend-devops-${{ matrix.role }}
+    steps:
+      # By hand, the two calls that configure-aws-credentials makes, so we can
+      # see the token's claims and check why AWS says no.
+      - name: Ask GitHub for an OIDC token, and show the claims AWS checks
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "::add-mask::$token" # never print the token itself
+          echo "$token" > "$RUNNER_TEMP/token"
+          # A token is three base64url parts; the middle one is the claims, as JSON.
+          payload=$(cut -d. -f2 < "$RUNNER_TEMP/token" | tr '_-' '/+')
+          while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
+          echo "$payload" | base64 -d | jq '{sub, aud, ref, environment}'
+
+      - name: Ask AWS for the role, and pass only if AWS refuses
+        run: |
+          if aws sts assume-role-with-web-identity --region ap-south-1 \
+               --role-arn "$ROLE_ARN" --role-session-name oidc-proof \
+               --web-identity-token "file://$RUNNER_TEMP/token" > /dev/null 2> "$RUNNER_TEMP/error"; then
+            echo "AWS gave $ROLE_ARN to a job with no environment: its trust policy is too open."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/error"
+          # The refusal must come from the trust policy, not from another error.
+          grep -q "Not authorized to perform sts:AssumeRoleWithWebIdentity" "$RUNNER_TEMP/error"
+          echo "Refused, as it should be."

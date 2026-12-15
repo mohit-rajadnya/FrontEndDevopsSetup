@@ -26,10 +26,10 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 | ~~CloudFront price class: 100 (no India) or 200 (with India)~~ | Stage 5 | Decided: D-024 |
 | ~~Domain: a cheap domain from another registrar, or theory~~ | Stage 6 | Decided: D-025 |
 | ~~Where `prod` and `dev` live: the apex or `www`, and HSTS on subdomains~~ | Stage 6, part 2 | Decided: D-027 |
-| The `plan` role and the state lock | Stage 7 | |
-| How old hashed files are cleaned up | Stage 10 | |
-| Smoke test: curl only, or a real browser | Stage 10 | |
-| Alarm thresholds | Stage 11 | |
+| ~~The `plan` role and the state lock~~ | Stage 7 | Decided: D-029 |
+| ~~How old hashed files are cleaned up~~ | Stage 10 | Decided: D-036 |
+| ~~Smoke test: curl only, or a real browser~~ | Stage 10 | Decided: D-037 |
+| ~~Alarm thresholds~~ | Stage 11 | Decided: D-038 |
 
 ## Log
 
@@ -356,3 +356,182 @@ At full pace, you write each entry and the tutor reviews it. At fast pace, the t
 - Why: Safe: a `dev` teardown removes only `dev`'s certificate and records, and TLS 1.0 and 1.1 are refused. HSTS with `includeSubDomains` on the apex makes every subdomain HTTPS-only in browsers that visited `prod`. Operable: the apex is the name people type; ACM renews the certificates by itself while the validation records exist; one provider keeps the tags and the account guard in one place; the `cloudfront_url` output tells a DNS problem from a CloudFront problem. Cost: certificates, SNI and alias queries are free. A shared wildcard would tie `dev` and `prod` together, and an ACM certificate can't be used from another AWS account (stage 13).
 - The price: a friend's project on a subdomain must serve HTTPS too (HSTS). Two certificates to watch instead of one.
 - How to change it later: change a name in the environment's `locals.tf`. The plan replaces that certificate (the new one is issued before the old one goes) and moves the records. Adding `www` means a second name on `prod`'s certificate and a redirect.
+
+### D-028: The pipeline's AWS roles (keyless login from GitHub)
+- Date and stage: 2026-12-12, stage 7, part 1. The tutor chose them at express pace (D-023); the learner can overrule any of them.
+- Decision:
+  - Three IAM roles in `infra/bootstrap`, applied from the laptop: `frontend-devops-plan`, `frontend-devops-deploy-dev` and `frontend-devops-deploy-prod`. No role has any IAM permission, so the pipeline can't change its own access.
+  - Trust: a token from GitHub's OIDC provider, with audience `sts.amazonaws.com` and an exact subject (`StringEquals`, no wildcards) in GitHub's immutable form `repo:mohit-rajadnya@72739396/FrontEndDevopsSetup@1472735240:...`. The suffix is `:pull_request` for `plan`, and `:environment:dev` or `:environment:prod` for the deploy roles. The deploy roles also require `ref = refs/heads/main`.
+  - The account's GitHub OIDC provider already existed: it was made on 2026-08-26 for an earlier project, and an account allows one per URL. This folder reads it with a data source and checks on every plan that it accepts `sts.amazonaws.com`. It doesn't manage it.
+  - Permissions:
+    - `plan` reads the `dev` and `prod` state, the site buckets' settings, CloudFront, ACM and Route 53. It writes nothing (D-029).
+    - Each deploy role gets its own state and lock file, and its own site bucket (`s3:*`). It also gets all of CloudFront and ACM, in us-east-1 only.
+    - DNS: each deploy role may change only its own names (`dev.163259874.xyz` or the apex, plus `_*` validation records), and only records of type A, AAAA or CNAME.
+    - A Deny covers anything tagged with the other environment (CloudFront distributions and ACM certificates).
+  - `aws_iam_role_policies_exclusive` and `aws_iam_role_policy_attachments_exclusive`: a policy added by hand shows up in the next plan, and the apply removes it.
+  - The roles carry `environment = shared` (D-022), so a `dev` teardown never deletes the role that runs it.
+- Options we looked at:
+  - Import the existing OIDC provider into `infra/bootstrap`: drift would be visible, but the provider is shared with another project's role, and our destroy could delete it.
+  - The roles in their own folder, or in `infra/github` next to the environments (one apply for both halves).
+  - One role with `StringLike` and `repo:<owner>/<repo>:*`: every branch and every pull request could deploy.
+  - AWS managed policies: `ReadOnlyAccess` for `plan` (it reads every bucket's files and every state), and `PowerUserAccess` for the deploy roles (everything except IAM, in both environments).
+  - Exact action lists, generated from a Terraform plan with IAM Policy Autopilot: tighter, but it needs Python and uv on the laptop, and an exact list breaks when a provider upgrade adds a call.
+- Why:
+  - Safe: no stored keys. A token from another repository, branch, pull request or environment is refused. Unreviewed code (a pull request) gets read access only. The `ref` check holds even if someone loosens the GitHub environment's branch rule. A deploy role can't widen its own access.
+  - Recoverable: `dev`'s role can't touch `prod`'s state, bucket, distribution, certificate or DNS name.
+  - Operable: IAM Access Analyzer and the IAM policy simulator checked the policies before the first apply (24 cases, all as designed).
+  - Cost: IAM roles are free.
+- The price:
+  - In one account, CloudFront objects without tags (origin access controls, response headers policies, the page-route function) can't be split by environment, so `deploy-dev` could still change `prod`'s helpers. A second account (stage 13) is the full wall.
+  - The roles' permissions grow with the pipeline: stage 9 adds the artifact bucket.
+  - The subjects hard-code the repository's numeric IDs.
+- How to change it later: edit `pipeline_roles.tf` or `pipeline_permissions.tf` in a pull request, then apply `infra/bootstrap` from the laptop. To let tag runs deploy to `prod`, add a `refs/tags/...` value to that role's `ref`.
+
+### D-029: Pull request plans run with `-lock=false`; the `plan` role writes nothing
+- Date and stage: 2026-12-12, stage 7, part 1. The tutor chose it at express pace (D-023); the learner can overrule it.
+- Decision: the `plan` role has no write permission anywhere, not even on the `.tflock` files. So stage 8's pull request plan runs `terraform plan -lock=false`. Only the deploy roles take the lock, each for its own environment.
+- Options we looked at: let the `plan` role write and delete only `envs/<env>/terraform.tfstate.tflock`, and plan with the lock.
+- Why:
+  - Safe: a pull request is unreviewed code, and it can change the workflow file. A role that may delete a lock file can delete an apply's lock in the middle of the apply, and two applies at once can corrupt the state. With no write access, a pull request can't block or break an apply.
+  - Fast: a pull request plan never waits for an apply's lock.
+- The price: a plan that runs during an apply may read the state from just before it, so it may be out of date. It is only for review: the apply job makes its own plan, under the lock.
+- How to change it later: add a statement for the two `.tflock` keys to the `plan` policy, and drop `-lock=false`.
+
+### D-030: The GitHub environments `dev` and `prod`
+- Date and stage: 2026-12-12, stage 7, part 2. The tutor chose them at express pace (D-023); the learner can overrule any of them.
+- Decision:
+  - Two environments, managed in `infra/github/environments.tf` (D-018).
+  - Both may deploy only from `main`, through a custom branch rule (`branch_pattern = "main"`). They don't use "protected branches only".
+  - `prod` needs the learner's approval (one required reviewer, user ID 72739396). `dev` needs none: it deploys by itself after every merge.
+  - Admin bypass is off on both (`can_admins_bypass = false`; the provider's default is `true`).
+  - "Prevent self-review" is off.
+- Options we looked at:
+  - "Protected branches only": GitHub counts classic branch protection there, not rulesets. This repository has only a ruleset, so every branch could deploy.
+  - Let any branch deploy to `dev` (common, for testing a branch): but `deploy-dev` can run `terraform apply`, and an unreviewed branch shouldn't.
+  - Admin bypass on: an emergency path, but then the approval proves nothing, because the only reviewer is also the admin.
+  - Prevent self-review on: right for a team, but impossible alone: you start the runs you approve.
+  - A wait timer on `prod`: not needed while a person approves.
+- Why: Safe: only reviewed code (on `main`) reaches either environment, and `prod` also needs a person. The AWS roles check the same branch (`ref`, D-028), so loosening one side alone opens nothing. Operable: every approval is recorded in the run's history and the repository's deployments list. Cost: free in a public repository on GitHub Free.
+- The price: every `prod` deploy and `prod` apply waits for the learner. A run from a tag can't enter either environment; stage 9 adds a tag rule if it needs one.
+- How to change it later: edit `environments.tf` in a pull request, then plan and apply `infra/github` from the laptop. A second reviewer goes into `reviewers.users`, and a team would turn on `prevent_self_review`.
+
+### D-031: "Single go" for the rest of the course
+- Date and stage: 2026-12-14, stage 7 (code written, not run yet). The learner's choice, made after a cost check (RESEARCH section 7, "Cost check on 2026-12-14").
+- Decision:
+  - First, stage 7's run and proof, as planned. Every later stage logs in with its roles.
+  - Then the tutor writes stages 8, 9+10, 11 and 13 in one go, with one runbook in stage order. Each stage's applies and proof come before the next stage starts. The learner stops at the first surprise and pastes it.
+  - Stage 12's two drills (D-023) come after the build. The learner sees nothing of them before then.
+  - Then an interactive explainer page (an artifact). It shows the diagram in `COURSE.md` with clickable parts: for each part, the file and line where the setting lives, the decision behind it, and the proof that showed it works. The learner asks questions against it.
+  - Unchanged:
+    - the learner runs every command that changes AWS or GitHub;
+    - no proof is skipped;
+    - stage 11's cost is stated before its apply;
+    - at most one question, asked up front: stage 11's alarm thresholds, and how long WAF stays on in `dev`.
+- Options we looked at: one whole stage per turn (the tutor's advice: smaller batches, each proven before the next is written); everything in one go (chosen).
+- Why: Fast: the fewest round trips, and the learner's time is the limit. Cost: the same either way (credits $63.09 on 2026-12-14; the rest of the course costs about $1–2, mostly WAF). Safe: no safety rule, proof or cost warning is skipped.
+- The price: later stages are written before the earlier ones are proven. An early mistake, often a missing IAM permission, can show up in several stages at once. Stopping at the first surprise limits the damage.
+- How to change it later: say "one stage per turn" at any time.
+
+### D-032: `plan` also trusts `main`; a fourth role, `publish`
+- Date and stage: 2026-12-14, written with stages 8 to 13 (D-031). The tutor's choice; the learner can overrule it.
+- Decision:
+  - `plan` trusts two subjects: `:pull_request` and `:ref:refs/heads/main` (a job on `main` with no environment). It is still read-only. The prod plan after a merge and the daily drift check use it.
+  - New role `frontend-devops-publish`: trusts only `:ref:refs/heads/main`, with `ref = refs/heads/main`. It may only `s3:PutObject` into `builds/` and `releases/` of the artifacts bucket: no read, no delete.
+  - `oidc-proof.yml` now proves both from `main`: each logs in, then its one forbidden write is refused.
+- Options we looked at: a third environment (`release`) for publishing; running the prod plan with `deploy-prod` (it would need your approval just to look).
+- Why: Safe: reviewed code only (`main`), and each role does one job. Fast: no approval to read a plan or to publish a build. Operable: the prod approval comes only when there is something to approve (D-033).
+- The price: any job on `main` without an environment can read the state. Access Analyzer warns about `plan`'s trust, because a `pull_request` subject has no branch; expected for a read-only role.
+- How to change it later: edit `pipeline_roles.tf`, apply `infra/bootstrap` from the laptop.
+
+### D-033: Terraform in the pipeline (stage 8)
+- Date and stage: 2026-12-14, stage 8, in `.github/workflows/infra.yml`.
+- Decision:
+  - Pull request: plan `dev` and `prod` with `plan` (`-lock=false`, D-029); post each plan as one comment per environment, updated on every push; check `terraform fmt`.
+  - Merge to `main`: apply `dev` (deploy-dev, saved plan, applied exactly); then plan `prod` with `plan`; only if it shows changes, `apply prod` waits for your approval, plans again under the lock, and applies.
+  - The plan file is not passed between jobs: it holds every value in clear text (the alarm address too), and anyone can download a public repository's artifacts.
+  - One Terraform run per environment at a time (`terraform-dev`, `terraform-prod`), never cancelled half-way. Pull request plans of an older push are cancelled.
+  - `infra/bootstrap`, `infra/dns` and `infra/github` stay laptop-only (D-028).
+  - The plan is not a required check: the workflow runs only when `infra/` changes, and GitHub would wait forever for a required check that never starts.
+- Options we looked at: approve every merge for prod (approval fatigue); apply prod from the saved plan (leaks values in a public repository); Atlantis or HCP Terraform (another service to run or pay for).
+- Why: Safe: a person reads the plan before prod changes; dev goes first, so a change that breaks dev stops before prod. Operable: the plan sits on the pull request where it is reviewed. Fast: no approval when prod doesn't change.
+- The price: the prod apply re-plans, so in theory it could differ from what you read; the concurrency group and the review of `main` keep that rare. Read the apply job's plan in its log.
+- How to change it later: edit `infra.yml`.
+
+### D-034: Versions, releases and what prod may run (stage 9)
+- Date and stage: 2026-12-14, stage 9.
+- Decision:
+  - Two kinds of artifact in the artifacts bucket: `builds/<commit SHA>/` for every app merge (version from `git describe`, like `1.0.1-3-g1a2b3c4`; deleted after 30 days), and `releases/<version>/` (kept forever).
+  - A release is made by hand from `main`: `gh workflow run release.yml -f version=1.0.0`. Versions are `MAJOR.MINOR.PATCH`.
+  - Write once: the bucket policy refuses any upload to `releases/` without `If-None-Match: *`, for every caller, admins included; a second upload of a version gets 412. `publish` can't delete. The release workflow then tags the commit `v<version>`, and the ruleset `protect-release-tags` refuses moving or deleting it.
+  - `prod` deploys `releases/` only: the deploy workflow checks it, and the `deploy-prod` role can't read `builds/`.
+- Options we looked at: release on a tag push (a tag can point at unreviewed code, and the roles would have to trust tags); semantic-release from commit messages (needs a commit convention); promote the `builds/` object by copying it (CopyObject is blocked by the write-once rule, and its `build-info.json` carries the build version).
+- Why: Safe and recoverable: a version always means the same bytes and the same commit, so a rollback is exact. Operable: `build-info.json` on the live site names the version and commit.
+- The price: a release rebuilds from `main` instead of reusing the `builds/` artifact; the same bytes still go to dev and then prod. If the tag step fails after the upload, make the tag by hand.
+- How to change it later: edit `build.yml` and `release.yml`; the bucket rule is in `infra/bootstrap/buckets.tf`.
+
+### D-035: `config.json` is written at deploy time, not shipped in the artifact
+- Date and stage: 2026-12-14, stage 9. Closes the design question from 2026-11-28 (PROGRESS, "Things to revisit").
+- Decision: the build deletes `config.json` from `dist/`. The deploy job writes `{"environment": "<env>"}` and uploads it as `application/json`, before `index.html`.
+- Options we looked at: ship the local default and overwrite it (a forgotten write silently shows `local`, D-015).
+- Why: Safe: an artifact can't carry the wrong environment, and a forgotten write fails loudly (404, and the smoke test goes red). This is the build-once, configure-per-environment pattern.
+- How to change it later: `build.yml` (the `rm`) and `deploy.yml` (the write).
+
+### D-036: Upload order, caching, no invalidation, old hashed files kept (stage 10)
+- Date and stage: 2026-12-14, stage 10.
+- Decision:
+  - Upload order: `assets/` first (`max-age=31536000, immutable`), then the other files (`no-cache`, with `--delete`), then `config.json`, then `index.html` last. Users switch version when they get the new `index.html`, and everything it points to is already there.
+  - No CloudFront invalidation: `index.html`, `config.json` and `build-info.json` use the CachingDisabled policy, and hashed files get new names.
+  - Old hashed files stay. They are small, and a browser still holding an old `index.html` can still load its files.
+- Options we looked at: invalidate `/*` after each deploy (slower, and the first 1,000 paths a month are free, then paid); delete old assets with `--delete` (breaks open tabs mid-deploy); clean them after N days with a script.
+- Why: Safe: no moment where the page points to missing files. Fast: the new version is live the moment `index.html` lands. Cost: nothing to invalidate.
+- The price: `assets/` grows by a few hundred KB per deploy; S3 versioning keeps replaced files 30 days (D-024).
+- How to change it later: `deploy.yml`, step "Upload".
+
+### D-037: Smoke test: curl only
+- Date and stage: 2026-12-14, stage 10. Closes "Smoke test: curl only, or a real browser".
+- Decision: `scripts/smoke-test.sh`: four requests (`/`, `/form`, `/config.json`, `/build-info.json`), all expected 200, plus the six security headers, the environment and the version. Run after every deploy, and every 6 hours by `smoke.yml`.
+- Options we looked at: a browser test (Playwright): it would catch a JavaScript error at start-up, but adds minutes and a browser download to every deploy, and the unit tests already cover the app.
+- Why: Fast: seconds. Operable: it checks what users and the pipeline rely on. It never asks for a missing file, so it never feeds the 4xx alarm.
+- How to change it later: add a Playwright job after the smoke test if the app grows logic in the browser.
+
+### D-038: Alarm thresholds and where the email goes (stage 11)
+- Date and stage: 2026-12-14, stage 11. The learner's choice (D-031's one question): 5xx over 1%, 4xx over 10%, averaged over 5 minutes, with one or two days of WAF on dev.
+- Decision:
+  - Two CloudWatch alarms per environment, in us-east-1, on CloudFront's free default metrics: `5xxErrorRate` over 1 and `4xxErrorRate` over 10, average over 300 seconds, one period.
+  - Metric math: the value counts only when there were at least 20 requests in the 5 minutes; otherwise 0. No traffic is "not breaching".
+  - Both send to an SNS topic with one email subscription, on alarm and on recovery.
+  - The address lives in SSM Parameter Store (`/frontend-devops/alarm-email`), set by hand with the CLI. The repository is public, so it never goes into git; plans show it as sensitive.
+- Options we looked at: thresholds on counts (CloudFront publishes counts only as paid additional metrics); no traffic guard (one 404 among three requests would page); a GitHub secret for the address (then laptop plans can't read it).
+- Why: Operable: an email when users really see errors, not on bot noise. Cost: 8 alarm metrics, inside the 10 free; SNS email at this volume is free.
+- The price: a 5-minute average reacts in 5 to 10 minutes; a short burst can hide in the average.
+- How to change it later: `infra/modules/static-site/monitoring.tf` (`error_rate_alarms`, `alarm_min_requests`).
+
+### D-039: Access logs: CloudFront standard logging (v2) to S3
+- Date and stage: 2026-12-14, stage 11.
+- Decision: one private log bucket per environment (`frontend-devops-logs-<env>-...-an`, ap-south-1), JSON lines, every field, deleted after 30 days. The delivery is made through CloudWatch Logs in us-east-1. `dev`'s bucket empties itself on teardown; `prod`'s refuses a destroy while it holds logs.
+- Options we looked at: CloudWatch Logs as the destination (searchable at once, but billed per GB); the legacy S3 logging (needs ACLs, which our buckets turn off); real-time logs to Kinesis (paid per shard).
+- Why: Cost: delivery to S3 is free. Safe: logs hold IP addresses, so they are private and short-lived. Operable: one line per request answers "what did this user get?".
+- The price: files arrive minutes late; searching means download and `grep` (or Athena later).
+- How to change it later: `infra/modules/static-site/logging.tf`.
+
+### D-040: WAF in the module, off by default; on for dev for a day or two
+- Date and stage: 2026-12-14, stage 11 (code shipped dormant with stage 8, because it touches `cloudfront.tf`).
+- Decision: `waf_enabled` (default `false`) makes a web ACL in us-east-1 with two rules: a rate limit of 100 requests per IP in 60 seconds (block), and AWS's common rule set. `dev` turns it on with a one-line pull request, for one or two days, then off.
+- Options we looked at: on in both (about $7 a month each); a separate firewall folder shared by both distributions; more managed groups ($1 a month each until February 2027).
+- Why: Safe: a flood from one address is blocked within about 30 seconds. Cost: about $0.23 a day while on, so about $0.50 for two days (D-002).
+- The price: the proof is short-lived; prod has no firewall. From 2027-02-01 the price becomes $0.01 an hour per protected resource.
+- How to change it later: `waf_enabled = true` in an env's `main.tf`; the rules are in `infra/modules/static-site/waf.tf`.
+
+### D-041: Upkeep: Dependabot, security alerts, drift checks, teardown (stage 13)
+- Date and stage: 2026-12-14, stage 13.
+- Decision:
+  - `.github/dependabot.yml`: actions and npm, weekly (Monday 06:00 IST), grouped, with a 7-day cooldown (30 for npm majors). Terraform and its providers are updated by hand (exact pins, RESEARCH.md).
+  - `infra/github/security.tf`: Dependabot alerts and security updates on. Secret scanning and push protection stay on, now written in `repository.tf`.
+  - `ci.yml`: a dependency review on every pull request; high or critical vulnerabilities fail `ci-success`.
+  - `drift.yml`: every day, `plan -detailed-exitcode` for `dev` and `prod` with `plan`; drift turns the run red.
+  - `teardown-dev.yml`: destroy `dev`, then prove nothing is left: an empty state, and a tag search in both regions.
+  - Course-only: the workflows keep `setup-node` v7.1.0 (v7.2.0 exists), so Dependabot's first pull request shows the update flow.
+- Options we looked at: Renovate (more options, another app to install); a weekly drift check (slower to notice); teardown from the laptop (the admin user can do anything; the pipeline role proves dev can be rebuilt by the pipeline alone).
+- Why: Safe: known-bad versions are blocked or fixed, and a console change is noticed within a day. Recoverable: dev is disposable and rebuilt by the pipeline. Cost: all free on a public repository.
+- The price: schedules stop after 60 days without a commit; dev's drift and smoke runs are red while dev is torn down.
+- How to change it later: the files named above.

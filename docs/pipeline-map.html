@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontend pipeline map</title>
+<meta name="claude:search" content="An interactive map of a frontend delivery pipeline: pull requests and CI, Terraform plans and applies, keyless GitHub-to-AWS login, build-once releases, deploys to S3 and CloudFront, alarms, logs and drift checks. Pick a flow and step through it on a system diagram, click a box to see which repository file and line does that job, and read short interview answers. Works like an architecture diagram or a system walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#2a2622);--band:light-dark(#dbd7d0,#1f1c19);--ink:light-dark(#141210,#eeeae4);--mut:light-dark(#5b554e,#a8a198);--line:light-dark(#b3aca2,#4f4943);--acc:light-dark(#c8371e,#f0705a);--on-acc:light-dark(#ffffff,#171513);--tint:light-dark(#f7e0d9,#43271f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.alt{background:var(--band)}
+.wrap{max-width:1240px;margin-inline:auto}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.05;margin:0 0 14px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;margin:0 0 8px}
+h3{font-size:20px;line-height:1.2;margin:0}
+p{margin:0 0 10px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}
+nav.scroll{display:flex;gap:20px;margin:-8px 0 14px}
+nav a{color:var(--ink);font-weight:500;text-underline-offset:4px;padding-block:10px;white-space:nowrap}
+.lede{font-size:18px;max-width:70ch}
+.how{color:var(--mut);max-width:70ch}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px;padding-top:18px;border-top:2px solid var(--ink)}
+.facts p{margin:0}
+.facts b{display:block;font-size:clamp(28px,3.4vw,38px);line-height:1.05}
+.facts span{color:var(--mut);font-size:14.5px}
+@media(max-width:700px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.chips button{min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;font-weight:500;font-size:15.5px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage{display:grid;gap:20px}
+@media(min-width:1080px){.stage{grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto auto 1fr;grid-template-areas:"h s" "m s" "c s";align-items:start}.fh{grid-area:h}.fm{grid-area:m}.steps{grid-area:s}.card{grid-area:c}}
+.sum{color:var(--mut);margin:0}
+figure{margin:0}
+#svg{display:block;width:100%;min-width:860px;height:auto}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px}
+.lanes rect{fill:var(--band)}
+.fm .lanes rect{fill:var(--band)}
+.lanes text{fill:var(--mut);font-size:12.5px;font-weight:500}
+.nd{cursor:pointer}
+.nd:focus{outline:none}
+.nd rect{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.nd .nt{fill:var(--ink);font-size:15px;font-weight:700}
+.nd .ns{fill:var(--mut);font-size:12.5px}
+.nd.off{opacity:.42}
+.nd.on rect{stroke:var(--ink);stroke-width:1.6}
+.nd.cur rect{stroke:var(--acc);stroke-width:2.6;fill:var(--tint)}
+.nd.sel{opacity:1}
+.nd.sel rect{stroke:var(--acc);stroke-width:2.6;stroke-dasharray:7 4}
+.nd:hover rect,.nd:focus-visible rect{stroke:var(--acc);stroke-width:3}
+.e{fill:none;stroke:var(--ink);stroke-width:1.8;opacity:.5;stroke-linejoin:round}
+.e.cur{stroke:var(--acc);stroke-width:3;opacity:1}
+#ah path{fill:var(--acc)}#am path{fill:var(--ink)}
+.bd circle{fill:var(--panel);stroke:var(--ink);stroke-width:1.4}
+.bd text{fill:var(--ink);font-size:12px;font-weight:700}
+.bd.cur circle{fill:var(--acc);stroke:var(--acc)}
+.bd.cur text{fill:var(--on-acc)}
+.pill rect{fill:var(--acc)}
+.pill text{fill:var(--on-acc);font-size:13px;font-weight:700}
+.dot{fill:var(--acc)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctl button{min-height:44px;min-width:84px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--panel);font-weight:500;cursor:pointer}
+.ctl button:disabled{opacity:.4;cursor:default}
+#play{background:var(--ink);color:var(--bg)}
+#pos{color:var(--mut);margin-left:6px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;align-content:start}
+.steps li{background:var(--panel);border-radius:12px;padding:4px 6px 10px}
+.steps li.cur{background:var(--tint);box-shadow:inset 0 0 0 2px var(--acc)}
+.sb{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:start;background:none;border:0;padding:8px;cursor:pointer;min-height:44px;border-radius:8px}
+.sb b{display:block}
+.n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--ink);font-weight:700;font-size:13.5px;margin-top:1px}
+.cur .n{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.refs{display:flex;flex-wrap:wrap;gap:6px;padding-left:44px}
+.f{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;min-height:44px;cursor:pointer;text-align:start}
+.f code{font:13px/1.35 ui-monospace,'Cascadia Mono',Consolas,monospace}
+.f:hover{border-color:var(--acc)}
+.card{background:var(--panel);border-radius:14px;padding:18px 20px}
+.card .sub{color:var(--mut);margin:2px 0 10px}
+.card p{max-width:72ch}
+.files{list-style:none;padding:0;margin:12px 0 8px;display:grid;gap:8px}
+.files li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.stg{color:var(--mut);font-size:14px}
+.badge{display:inline-block;vertical-align:middle;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;margin-left:8px}
+.badge.ok{background:var(--ink);color:var(--bg)}
+.badge.pt{box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
+.badge.wr{background:var(--acc);color:var(--on-acc)}
+.dec{color:var(--mut);font-size:14.5px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 14px}
+.tools label{font-weight:500}
+.tools input{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);width:min(100%,360px)}
+#cnt{color:var(--mut)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;overflow:hidden}
+th,td{text-align:start;padding:8px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:500;border-bottom:2px solid var(--ink)}
+.lk{background:none;border:0;padding:0;color:var(--acc);font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:44px;text-align:start}
+.qa{display:grid;gap:10px;align-items:start}
+@media(min-width:900px){.qa{grid-template-columns:repeat(2,minmax(0,1fr))}}
+details{background:var(--panel);border-radius:12px;padding:0 18px}
+summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}
+details p{max-width:72ch}
+.strip{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+.strip li{border-radius:10px;padding:10px 8px;min-height:84px;display:flex;flex-direction:column;gap:4px}
+.s-p{background:var(--ink);color:var(--bg)}
+.s-w{background:var(--panel);box-shadow:inset 0 0 0 2px var(--acc)}
+.s-n{box-shadow:inset 0 0 0 2px var(--line);background:transparent}
+.sn{font-size:22px;font-weight:700;line-height:1}
+.sl{font-size:13px;line-height:1.25}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;color:var(--mut);font-size:14.5px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px}
+.note{color:var(--mut);max-width:80ch}
+footer{color:var(--mut);font-size:14.5px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <nav class="scroll" aria-label="Sections"><a href="#flowarea">Flows</a><a href="#files">Files</a><a href="#qa">Interview answers</a><a href="#status">Status</a></nav>
+    <h1>Frontend pipeline map</h1>
+    <p class="lede">A React app, built once by GitHub Actions and kept as a versioned zip in S3, deployed to two copies of one Terraform module: dev and prod. Each copy is a private S3 bucket behind CloudFront, with TLS, security headers, logs and alarms. GitHub signs in to AWS with OIDC, so no AWS keys are stored, and prod takes only approved, write-once releases.</p>
+    <p class="how">Pick a flow and step through it with Next, Play or the arrow keys. Click a box to see the files that do its job; click a file to copy its path and line. Stages 0–6 are proven; 7–13 are written and not yet run (see Status).</p>
+    <div class="facts">
+      <p><b>0</b><span>AWS keys stored in GitHub</span></p>
+      <p><b>1 build</b><span>shipped to dev, then to prod</span></p>
+      <p><b>4 roles</b><span>each allowed one job in AWS</span></p>
+      <p><b>1 click</b><span>a person approves every prod change</span></p>
+    </div>
+  </div>
+</header>
+<main>
+<section class="band alt" id="flowarea" aria-label="Flows">
+  <div class="wrap">
+    <div class="chips" id="flows"></div>
+    <div class="stage">
+      <div class="fh"><h2 id="ft">Pull request</h2><p class="sum" id="fs"></p></div>
+      <div class="fm">
+        <figure>
+          <div class="scroll"><svg id="svg" viewBox="0 0 1034 524" role="group" aria-label="The delivery system. Top two rows: GitHub, with the code, the rules and the workflows. Bottom two rows: AWS, with access, storage and the live site. The chosen flow's boxes and numbered arrows are highlighted."></svg></div>
+          <figcaption>GitHub on top, AWS below. The site row exists twice, once for dev and once for prod. Numbers follow the steps; click a box for its files.</figcaption>
+        </figure>
+        <div class="ctl"><button type="button" id="prev">Back</button><button type="button" id="play" aria-pressed="false">Play</button><button type="button" id="next">Next</button><span id="pos"></span></div>
+      </div>
+      <ol class="steps" id="steps" aria-label="Steps of this flow"></ol>
+      <article class="card" id="card" aria-live="polite"></article>
+    </div>
+  </div>
+</section>
+<section class="band" id="files">
+  <div class="wrap">
+    <h2>Which file does what</h2>
+    <div class="tools"><label for="q">Filter</label><input id="q" type="search" placeholder="prod, OIDC, cache, alarm, stage 9" autocomplete="off"><span id="cnt"></span></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>File</th><th>What it does</th><th>Box</th><th>Stage</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</section>
+<section class="band alt" id="qa">
+  <div class="wrap">
+    <h2>Interview answers</h2>
+    <div class="qa" id="qas"></div>
+  </div>
+</section>
+<section class="band" id="status">
+  <div class="wrap">
+    <h2>What is proven so far</h2>
+    <ol class="strip" id="strip"></ol>
+    <p class="legend"><span><span class="sw s-p"></span>Proven: the proof passed, and failed when it should</span><span><span class="sw s-w"></span>Written and checked by plan, not run yet</span><span><span class="sw s-n"></span>Next session</span></p>
+    <p class="note">Stages 5 and 6 were proven on dev. prod is created by the pipeline itself in stage 8. RUNBOOK.md runs stages 7 to 13 in five pull requests, each with its proof.</p>
+  </div>
+</section>
+</main>
+<footer class="band alt"><div class="wrap"><p>Built from the repository on 14 December 2026. Line numbers match the files on that day; if a file has changed since, search it for the setting's name. Decisions (D-numbers) are in DECISIONS.md, stages in COURSE.md.</p></div></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const LANES=["GitHub · code and rules","GitHub Actions · workflows","AWS · access and storage","AWS · the site, one copy each for dev and prod"];
+
+const NODES=[
+{id:"laptop",r:0,c:0,t:"Laptop",s:"push · bootstrap apply",
+ w:"Where changes start. Also the only place that applies infra/bootstrap (roles, buckets) and infra/github (repo rules).",
+ y:"The pipeline must not be able to widen its own permissions, so a person applies the layer that grants them.",
+ f:[["RUNBOOK.md",1,"The order to merge, apply and prove each PR",7]],d:"D-028"},
+{id:"pr",r:0,c:1,t:"Pull request",s:"the only way into main",
+ w:"Every change arrives as a PR: CI runs, each environment’s Terraform plan is posted as a comment, new packages are reviewed.",
+ y:"Reviewers see the effect (the plan), not just the diff, before anything changes.",
+ f:[[".github/workflows/infra.yml",108,"Posts each plan as one PR comment, updated on every push",8],[".github/workflows/ci.yml",74,"Dependency review: high severity blocks the merge",13]],d:"D-033"},
+{id:"ruleset",r:0,c:2,t:"Ruleset",s:"green CI or no merge",
+ w:"main accepts only PRs whose ci-success check is green and up to date. No force push, no deletion, no bypass, even for admins.",
+ y:"“main is reviewed and tested” becomes a rule GitHub enforces, and the environments and AWS roles rely on it.",
+ f:[["infra/github/ruleset.tf",3,"protect-main ruleset",3],["infra/github/ruleset.tf",28,"Required check: ci-success from GitHub Actions",3],["infra/github/ruleset.tf",42,"v* tags cannot be moved or deleted",9],["infra/github/repository.tf",22,"Squash merge only",3],["infra/github/repository.tf",31,"Branches deleted after merge",3]],d:"D-019, D-020"},
+{id:"main",r:0,c:3,t:"main",s:"merged = what runs",
+ w:"A merge starts the pipelines: infra changes run infra.yml, app changes run app-main.yml. Releases are tagged here as vX.Y.Z.",
+ y:"AWS changes only from reviewed code on main, never from a laptop or a branch.",
+ f:[[".github/workflows/app-main.yml",6,"Push to main (app paths): build, deploy dev",10],[".github/workflows/infra.yml",15,"Push to main (infra paths): apply",8],[".github/workflows/release.yml",47,"Tags the released commit",9]],d:"D-033, D-034"},
+{id:"envs",r:0,c:4,t:"Environments",s:"prod needs approval",
+ w:"GitHub environments dev and prod. Both run jobs from main only; prod waits for a reviewer. The environment’s name goes into the job’s OIDC token.",
+ y:"Approval and AWS access are tied together: no approval, no prod token, no prod access.",
+ f:[["infra/github/environments.tf",20,"The dev and prod environments",7],["infra/github/environments.tf",34,"prod’s reviewer",7],["infra/github/environments.tf",53,"main is the only branch allowed",7]],d:"D-030"},
+{id:"sched",r:1,c:0,t:"Schedules",s:"smoke, drift, updates",
+ w:"A smoke test of both sites every 6 hours, a read-only drift plan every day, Dependabot update PRs every week.",
+ y:"Find breakage, hand-made changes and stale dependencies before users or attackers do.",
+ x:"In a public repo, GitHub turns schedules off after 60 days without activity.",
+ f:[[".github/workflows/smoke.yml",10,"Every 6 hours: smoke-test dev and prod",11],[".github/workflows/drift.yml",10,"Daily: plan; exit code 2 means drift",13],[".github/dependabot.yml",9,"Weekly grouped update PRs, 7-day cooldown",13],["infra/github/security.tf",6,"Vulnerability alerts and security fixes",13]],d:"D-041"},
+{id:"ci",r:1,c:1,t:"CI",s:"lint · types · tests",
+ w:"Runs the app’s lint, type check, tests and build on every PR and push, with exact versions from the lock file. ci-success sums the jobs.",
+ y:"One required check means adding a job never needs a rules change; pinned versions make a green run repeatable.",
+ f:[[".github/workflows/ci.yml",21,"checks: lint, type check, test, build",2],[".github/workflows/ci.yml",81,"ci-success: the one required check",2],["app/package.json",8,"The app’s contract: lint, typecheck, test, build",1],["app/.nvmrc",1,"One Node version for laptop and CI",2],["infra/github/actions.tf",11,"Every action must be pinned to a commit SHA",3]],d:"D-017"},
+{id:"tf",r:1,c:2,t:"Terraform",s:"plan on PR · apply",
+ w:"On a PR: plan dev and prod with the read-only role. On merge: apply dev from a saved plan, plan prod, wait for approval, apply prod.",
+ y:"The same commands every time, a reviewed plan, and one writer per environment (lock file and concurrency group).",
+ f:[[".github/workflows/infra.yml",42,"plan: dev and prod, -lock=false",8],[".github/workflows/infra.yml",145,"apply-dev: saved plan, one at a time",8],[".github/workflows/infra.yml",191,"plan-prod: what prod will get",8],[".github/workflows/infra.yml",247,"apply-prod: after approval",8],[".github/workflows/teardown-dev.yml",75,"Destroys dev, then proves nothing is left",13]],d:"D-029, D-033"},
+{id:"build",r:1,c:3,t:"Build once",s:"version · zip · upload",
+ w:"Builds once per commit, stamps build-info.json with the version and commit, removes config.json, zips, and uploads with a SHA-256 checksum.",
+ y:"prod runs the exact bytes that passed on dev. Only the config differs, and it is added at deploy.",
+ f:[[".github/workflows/build.yml",53,"Version: x.y.z for a release, git describe otherwise",9],[".github/workflows/build.yml",117,"build-info.json in, config.json out",9],[".github/workflows/build.yml",144,"Upload; a release only if it doesn’t exist yet",9],[".github/workflows/release.yml",30,"Release: build, tag, dev, approval, prod",9]],d:"D-034, D-035"},
+{id:"deploy",r:1,c:4,t:"Deploy",s:"upload + smoke test",
+ w:"Downloads one artifact, checks its SHA-256, writes this environment’s config.json, uploads in a safe order, then smoke-tests the live URL. Also the manual rollback.",
+ y:"Assets, then other files, then config.json, then index.html: no visitor ever gets a page whose files are not there yet.",
+ f:[[".github/workflows/deploy.yml",58,"Input checks: prod takes releases/ only",10],[".github/workflows/deploy.yml",86,"Download and checksum",10],[".github/workflows/deploy.yml",102,"config.json for this environment",10],[".github/workflows/deploy.yml",111,"Upload order and cache headers",10],[".github/workflows/deploy.yml",131,"Smoke test after the upload",10],["scripts/smoke-test.sh",1,"Pages, headers, environment and version checks",10]],d:"D-035, D-036, D-037"},
+{id:"oidc",r:2,c:0,t:"OIDC → STS",s:"no stored keys",
+ w:"The job asks GitHub for a signed token. AWS STS checks the issuer, the audience and the subject (repo plus environment or branch), then returns keys that last an hour.",
+ y:"There are no long-lived AWS keys to leak or rotate.",
+ x:"Subjects use the owner’s and repo’s numeric IDs, so a deleted and re-created repo with the same name gets nothing.",
+ f:[["infra/bootstrap/pipeline_roles.tf",64,"Trust policy",7],["infra/bootstrap/pipeline_roles.tf",87,"The subject must match exactly",7],["infra/bootstrap/pipeline_roles.tf",99,"publish and deploy roles also require main",7],[".github/workflows/oidc-proof.yml",114,"Proof: the wrong subject is refused",7]],d:"D-028"},
+{id:"roles",r:2,c:1,t:"4 roles",s:"least privilege each",
+ w:"plan only reads (PRs, drift). publish only writes builds/ and releases/. deploy-dev and deploy-prod change their own environment, and a Deny blocks anything tagged with the other one.",
+ y:"A PR job can read but never change; a dev deploy can never touch prod.",
+ f:[["infra/bootstrap/pipeline_roles.tf",21,"Which subjects each role trusts",7],["infra/bootstrap/pipeline_permissions.tf",34,"plan: read-only",7],["infra/bootstrap/pipeline_permissions.tf",91,"publish: artifacts only",9],["infra/bootstrap/pipeline_permissions.tf",105,"deploy-dev and deploy-prod",7],["infra/bootstrap/pipeline_permissions.tf",290,"Deny: never the other environment",7]],d:"D-028, D-032"},
+{id:"state",r:2,c:2,t:"State bucket",s:"state + lock file",
+ w:"Terraform’s record of what exists: one key per folder, and a lock file so two applies never run at once. Versioned, encrypted, private.",
+ y:"Shared, recoverable state lets the pipeline, not one laptop, own the infrastructure.",
+ f:[["infra/envs/dev/backend.tf",5,"One state key per environment",4],["infra/envs/dev/backend.tf",9,"Lock file (use_lockfile)",4],["infra/bootstrap/buckets.tf",13,"State and artifact buckets, protected from destroy",4]],d:"D-021"},
+{id:"artifacts",r:2,c:3,t:"Artifacts bucket",s:"builds/ · releases/",
+ w:"builds/<sha>/ for every commit on main, deleted after 30 days. releases/x.y.z/ forever and write-once: a write without If-None-Match is denied.",
+ y:"A version number always means the same bytes, so rollbacks and audits can trust it.",
+ f:[["infra/bootstrap/buckets.tf",112,"ReleasesAreWriteOnce",9],["infra/bootstrap/lifecycle.tf",41,"builds/ expire after 30 days",9]],d:"D-034"},
+{id:"logs",r:2,c:4,t:"Logs bucket",s:"JSON line per request",
+ w:"CloudFront standard logging (v2) delivers one JSON line per request within minutes; lines are kept 30 days.",
+ y:"When an alarm fires, the logs show which path, which status and which client.",
+ f:[["infra/modules/static-site/logging.tf",11,"The logs bucket",11],["infra/modules/static-site/logging.tf",61,"Deleted after 30 days",11],["infra/modules/static-site/logging.tf",142,"Log delivery from CloudFront (us-east-1)",11]],d:"D-039"},
+{id:"user",r:3,c:0,t:"Browser",s:"static files only",
+ w:"A visitor to dev.163259874.xyz or 163259874.xyz. Everything they get is a static file from the edge.",
+ y:"No server to patch, scale or keep running: what can be attacked is a private bucket behind a CDN.",
+ f:[]},
+{id:"dns",r:3,c:1,t:"Route 53",s:"name → CloudFront",
+ w:"The hosted zone for 163259874.xyz. Alias records point each name at its distribution; validation records prove the domain for the certificate.",
+ y:"The certificate renews itself as long as the validation record stays.",
+ f:[["infra/dns/zone.tf",3,"Hosted zone, protected from destroy",6],["infra/modules/static-site/domain.tf",12,"Certificate in us-east-1",6],["infra/modules/static-site/domain.tf",24,"DNS validation records",6],["infra/modules/static-site/domain.tf",51,"Alias record to CloudFront",6]],d:"D-026, D-027"},
+{id:"cdn",r:3,c:2,t:"CloudFront",s:"TLS · headers · cache",
+ w:"Serves HTTPS (TLS 1.2 or newer), adds security headers, maps page routes to index.html, caches /assets/* for a year and never caches HTML or JSON. WAF can sit in front.",
+ y:"The cache rules let a deploy go live without invalidations; TLS and headers are set once, for every response.",
+ f:[["infra/modules/static-site/cloudfront.tf",78,"The distribution",5],["infra/modules/static-site/cloudfront.tf",140,"Minimum TLSv1.2_2021",6],["infra/modules/static-site/cloudfront.tf",24,"Headers: HSTS, CSP, Permissions-Policy",5],["infra/modules/static-site/cloudfront.tf",15,"Page-route function",5],["infra/modules/static-site/cloudfront.tf",118,"/assets/*: cached (hashed names)",5],["infra/modules/static-site/waf.tf",18,"WAF: 100 requests a minute per IP, AWS common rules",11]],d:"D-024, D-036, D-040"},
+{id:"site",r:3,c:3,t:"Site bucket",s:"private, CDN-only",
+ w:"Holds the deployed files. Private: only its own distribution may read it (origin access control). prod’s bucket cannot be destroyed.",
+ y:"No public bucket URL that skips the CDN’s TLS, headers and WAF.",
+ f:[["infra/modules/static-site/bucket.tf",14,"dev: emptied on destroy",5],["infra/modules/static-site/bucket.tf",22,"prod: prevent_destroy",5],["infra/modules/static-site/bucket_policy.tf",4,"Only CloudFront may read",5],["infra/modules/static-site/cloudfront.tf",6,"Origin access control",5],["infra/envs/prod/main.tf",3,"prod: the module, protected",5]],d:"D-024"},
+{id:"alarms",r:3,c:4,t:"Alarms → email",s:"5xx > 1% · 4xx > 10%",
+ w:"CloudWatch error-rate alarms per environment over 5 minutes, counted only with at least 20 requests. ALARM and OK go to email through SNS; the address lives in Parameter Store.",
+ y:"Rates, not counts, so a quiet site doesn’t page for one bad request; the OK email closes the loop.",
+ f:[["infra/modules/static-site/monitoring.tf",24,"Thresholds",11],["infra/modules/static-site/monitoring.tf",94,"Counted only with 20+ requests",11],["infra/modules/static-site/monitoring.tf",36,"SNS topic and email",11],["infra/bootstrap/alarm_email.tf",9,"The address, kept out of git",11]],d:"D-038"}
+];
+
+const FLOWS=[
+{id:"pull-request",name:"Pull request",title:"A pull request proves the change before it merges",sum:"Nothing reaches main without green CI and a readable Terraform plan.",steps:[
+ {a:"laptop",b:"pr",l:"push a branch",t:"Push a branch and open a PR. A direct push to main is refused, even for admins.",f:[["infra/github/ruleset.tf",3]]},
+ {a:"pr",b:"ci",l:"run checks",t:"CI runs lint, type check, tests and build; dependency review blocks high-severity packages.",f:[[".github/workflows/ci.yml",21],[".github/workflows/ci.yml",64]]},
+ {a:"pr",b:"tf",l:"plan infra",o:7,t:"If infra changed, Terraform plans dev and prod and posts each plan as a PR comment.",f:[[".github/workflows/infra.yml",42],[".github/workflows/infra.yml",108]]},
+ {a:"tf",b:"roles",l:"read-only role",t:"The plan job signs in as the plan role: it can read, never change.",f:[["infra/bootstrap/pipeline_permissions.tf",34]]},
+ {a:"tf",b:"state",l:"read state",t:"Plans read the state with -lock=false, because a read-only role cannot write the lock file.",f:[[".github/workflows/infra.yml",94]]},
+ {a:"ci",b:"ruleset",l:"ci-success",o:-7,t:"One summary check, ci-success, must be green and up to date with main.",f:[[".github/workflows/ci.yml",81],["infra/github/ruleset.tf",28]]},
+ {a:"ruleset",b:"main",l:"squash-merge",t:"Squash-merge: one commit per PR on main, and the branch is deleted.",f:[["infra/github/repository.tf",22]]}]},
+{id:"infra-change",name:"Infra change",title:"An infra merge applies dev, then waits for you on prod",sum:"One module, two environments, a saved plan and one writer at a time.",steps:[
+ {a:"main",b:"tf",l:"merge",t:"A merge that touches infra/envs or infra/modules starts infra.yml.",f:[[".github/workflows/infra.yml",15]]},
+ {a:"tf",b:"roles",l:"deploy-dev role",t:"apply-dev runs in the dev environment, so its token says environment:dev, and only deploy-dev trusts that.",f:[[".github/workflows/infra.yml",150],["infra/bootstrap/pipeline_roles.tf",35]]},
+ {a:"tf",b:"state",l:"lock + saved plan",t:"Plan to a file, apply exactly that file. The lock file and the terraform-dev concurrency group allow one writer.",f:[[".github/workflows/infra.yml",185],["infra/envs/dev/backend.tf",9]]},
+ {a:"tf",b:"cdn",l:"dev changes",o:-6,t:"dev is updated: CloudFront, buckets, alarms, whatever the plan said.",f:[["infra/envs/dev/main.tf",2]]},
+ {n:"envs",l:"approve prod",t:"plan-prod shows prod’s plan with the read-only role; apply-prod waits for your approval in the prod environment.",f:[[".github/workflows/infra.yml",191],[".github/workflows/infra.yml",253]]},
+ {a:"tf",b:"cdn",l:"prod changes",o:6,t:"apply-prod plans again and applies as deploy-prod. prod’s bucket cannot be destroyed.",f:[[".github/workflows/infra.yml",247],["infra/envs/prod/main.tf",3]]}]},
+{id:"app-to-dev",name:"App to dev",title:"An app merge is built once and deployed to dev",sum:"One zip per commit, verified on download, configured at deploy.",steps:[
+ {a:"main",b:"build",l:"merge",t:"A merge that touches app/ starts app-main.yml.",f:[[".github/workflows/app-main.yml",6]]},
+ {a:"build",b:"roles",l:"publish role",t:"The build signs in as publish: it may only write builds/ and releases/.",f:[[".github/workflows/build.yml",134],["infra/bootstrap/pipeline_permissions.tf",91]]},
+ {a:"build",b:"artifacts",l:"builds/<sha>",t:"Test, build, stamp build-info.json with the version, drop config.json, zip, upload with a SHA-256 checksum.",f:[[".github/workflows/build.yml",53],[".github/workflows/build.yml",117]]},
+ {a:"build",b:"deploy",l:"artifact path",t:"The deploy job gets the artifact’s path, not a fresh build.",f:[[".github/workflows/app-main.yml",28]]},
+ {a:"artifacts",b:"deploy",l:"download + verify",t:"Download as deploy-dev and check the checksum S3 stored at upload.",f:[[".github/workflows/deploy.yml",86]]},
+ {a:"deploy",b:"site",l:"configure + upload",t:"Write dev’s config.json, then upload: hashed assets, other files, config.json, and index.html last.",f:[[".github/workflows/deploy.yml",102],[".github/workflows/deploy.yml",111]]},
+ {a:"deploy",b:"cdn",l:"smoke test",t:"Fetch the live URL: pages, security headers, environment and version must all match.",f:[[".github/workflows/deploy.yml",131],["scripts/smoke-test.sh",1]]}]},
+{id:"release",name:"Release to prod",title:"A release ships the same bytes to dev, then prod",sum:"A version is written once, tagged, tested on dev and approved for prod.",steps:[
+ {a:"laptop",b:"build",l:"release 1.0.0",t:"Start release.yml with a version. One release runs at a time.",f:[[".github/workflows/release.yml",10],[".github/workflows/release.yml",22]]},
+ {a:"build",b:"artifacts",l:"releases/1.0.0",t:"Uploaded with If-None-Match: *. The bucket denies any write to releases/ without it, so 1.0.0 can never change.",f:[[".github/workflows/build.yml",151],["infra/bootstrap/buckets.tf",112]]},
+ {a:"build",b:"main",l:"tag v1.0.0",t:"The commit is tagged v1.0.0; the ruleset stops v* tags from being moved or deleted.",f:[[".github/workflows/release.yml",47],["infra/github/ruleset.tf",42]]},
+ {a:"artifacts",b:"deploy",l:"deploy dev",t:"dev gets releases/1.0.0 first, with its smoke test.",f:[[".github/workflows/release.yml",57]]},
+ {a:"deploy",b:"envs",l:"approve prod",t:"deploy-prod waits for approval. prod accepts releases/ only, never builds/.",f:[[".github/workflows/release.yml",68],[".github/workflows/deploy.yml",58]]},
+ {a:"deploy",b:"site",l:"same zip, prod config",t:"The same zip goes to prod; only config.json differs. The smoke test checks that 1.0.0 is live.",f:[[".github/workflows/deploy.yml",102]]}]},
+{id:"rollback",name:"Rollback",title:"A rollback redeploys an older release",sum:"No rebuild and no cache flush: the old bytes, through the normal deploy.",steps:[
+ {a:"laptop",b:"deploy",l:"run deploy.yml",t:"Run deploy.yml by hand with environment prod and artifact releases/1.0.0.",f:[[".github/workflows/deploy.yml",17]]},
+ {a:"deploy",b:"envs",l:"approve",t:"The prod environment still needs your approval.",f:[[".github/workflows/deploy.yml",43]]},
+ {a:"artifacts",b:"deploy",l:"releases/1.0.0",t:"Releases never expire (only builds/ do), so every past version is still there, with its checksum.",f:[["infra/bootstrap/lifecycle.tf",41]]},
+ {a:"deploy",b:"site",l:"upload",t:"Hashed assets are never deleted and index.html goes last, so visitors in the middle of a visit keep working.",f:[[".github/workflows/deploy.yml",121]]},
+ {a:"deploy",b:"cdn",l:"smoke: 1.0.0",t:"HTML and JSON are never cached at the edge, so the next request gets 1.0.0. No invalidation.",f:[["infra/modules/static-site/cloudfront.tf",107]]}]},
+{id:"keyless-login",name:"Keyless login",title:"GitHub signs in to AWS without stored keys",sum:"A signed token, an exact trust match, and keys that expire in an hour.",steps:[
+ {a:"tf",b:"oidc",l:"signed token",t:"A job with id-token: write asks GitHub for a signed token that names the repo and the environment or branch.",f:[[".github/workflows/infra.yml",54]]},
+ {a:"oidc",b:"roles",l:"check aud + sub",t:"STS accepts it only if the audience is sts.amazonaws.com and the subject matches a role exactly.",f:[["infra/bootstrap/pipeline_roles.tf",78],["infra/bootstrap/pipeline_roles.tf",87]]},
+ {a:"roles",b:"tf",l:"1-hour keys",t:"The job gets temporary keys for that one role. Nothing is stored in GitHub.",f:[[".github/workflows/infra.yml",78]]},
+ {n:"envs",l:"environment = key",t:"The environment picks the role. A prod job runs only after approval, from main, so a prod token exists only then.",f:[["infra/bootstrap/pipeline_roles.tf",35],["infra/github/environments.tf",53]]},
+ {n:"roles",l:"least privilege",t:"Each role does one job, and deploy-dev is denied anything tagged prod (and the other way round).",f:[["infra/bootstrap/pipeline_permissions.tf",290]]},
+ {n:"oidc",l:"proof",t:"oidc-proof.yml shows that a job without the right subject is refused.",f:[[".github/workflows/oidc-proof.yml",114]]}]},
+{id:"user-request",name:"User request",title:"A visitor’s request: DNS, the edge, a private bucket",sum:"Static files from the edge, with TLS, headers, logs and alarms on the way.",steps:[
+ {a:"user",b:"dns",l:"look up the name",t:"Route 53 answers with an alias to the CloudFront distribution.",f:[["infra/modules/static-site/domain.tf",51]]},
+ {a:"user",b:"cdn",l:"HTTPS",t:"TLS 1.2 or newer with the ACM certificate; plain HTTP is redirected to HTTPS.",f:[["infra/modules/static-site/cloudfront.tf",140],["infra/modules/static-site/cloudfront.tf",103]]},
+ {n:"cdn",l:"edge rules",t:"WAF (when on) limits each IP to 100 requests a minute; a function maps /form to index.html; security headers go on every response.",f:[["infra/modules/static-site/waf.tf",44],["infra/modules/static-site/cloudfront.tf",15],["infra/modules/static-site/cloudfront.tf",24]]},
+ {a:"cdn",b:"site",l:"signed read",t:"On a cache miss, CloudFront signs the request (origin access control); the bucket lets only this distribution read.",f:[["infra/modules/static-site/cloudfront.tf",6],["infra/modules/static-site/bucket_policy.tf",4]]},
+ {a:"cdn",b:"logs",l:"log line",t:"Every request becomes a JSON line in the logs bucket within minutes.",f:[["infra/modules/static-site/logging.tf",142]]},
+ {a:"cdn",b:"alarms",l:"error rates",t:"CloudFront’s metrics feed the 5xx and 4xx rate alarms.",f:[["infra/modules/static-site/monitoring.tf",53]]}]},
+{id:"operate",name:"Operate",title:"Operations: find problems before users do",sum:"Schedules, alarms, logs, and a teardown that proves itself.",steps:[
+ {a:"sched",b:"cdn",l:"smoke every 6 h",t:"Both sites are smoke-tested every 6 hours, not only after deploys.",f:[[".github/workflows/smoke.yml",10]]},
+ {n:"alarms",l:"email on errors",t:"5xx over 1% or 4xx over 10% in 5 minutes (with at least 20 requests) emails ALARM, then OK.",f:[["infra/modules/static-site/monitoring.tf",24],["infra/modules/static-site/monitoring.tf",94]]},
+ {n:"logs",l:"find the request",t:"Search the JSON logs for the path, status and client behind an alarm.",f:[["infra/modules/static-site/logging.tf",152]]},
+ {a:"sched",b:"state",l:"drift check daily",t:"A read-only plan every morning. Exit code 2 means AWS no longer matches main, and the run goes red.",f:[[".github/workflows/drift.yml",67]]},
+ {a:"sched",b:"pr",l:"update PRs",t:"Dependabot opens grouped update PRs every week, after a 7-day cooldown; they pass the same CI.",f:[[".github/dependabot.yml",9],[".github/dependabot.yml",18]]},
+ {n:"tf",l:"teardown dev",t:"teardown-dev.yml destroys dev, then proves the state is empty and nothing tagged environment=dev is left.",f:[[".github/workflows/teardown-dev.yml",75],[".github/workflows/teardown-dev.yml",88]]}]}
+];
+
+const QA=[
+["Walk me through a change from commit to prod.","Branch, then a PR: CI checks and a Terraform plan per environment as comments. Green ci-success, then squash-merge. main builds the app once into a versioned zip in S3 and deploys dev with a smoke test. A release writes a write-once copy, tags the commit, deploys dev, waits for approval and ships the same bytes to prod.","release"],
+["How does the pipeline get into AWS without secrets?","OIDC. The job gets a signed token from GitHub; STS trusts it only if the subject matches the exact repo and environment (or main), and returns keys that expire in an hour. The prod role trusts only the prod environment, which needs approval and main.","keyless-login"],
+["What stops a bad change reaching prod?","Layers: a PR with a required green check, the plan in the PR, dev first with a smoke test, a person’s approval, releases only for prod, a Deny that keeps the dev role off prod, and a prod bucket Terraform refuses to destroy.","pull-request"],
+["How do you roll back?","Redeploy an older release: deploy.yml with releases/1.0.0. No rebuild, just the bytes that ran before. Old hashed assets stay, index.html goes last and HTML is never cached, so no invalidation is needed.","rollback"],
+["Why build once, and how is it enforced?","So prod runs exactly what was tested. The zip names no environment: config.json is written at deploy. Downloads are checksum-checked, and the bucket refuses to overwrite a release.","app-to-dev"],
+["How do you run Terraform safely from CI?","Plan on the PR with a read-only role. On merge, plan to a file and apply that file, with state in S3, a lock file and one concurrency group per environment. dev applies itself; prod waits for approval.","infra-change"],
+["How would you know the site is broken?","Smoke tests after every deploy and every 6 hours; error-rate alarms by email (5xx over 1%, 4xx over 10%, 5 minutes, at least 20 requests); access logs in S3 to find the requests.","operate"],
+["What is drift, and how do you catch it?","A change made outside Terraform, such as a console click. A daily read-only plan exits with code 2 when AWS differs from main, and the run goes red. Fix it by applying main again, or by putting the change into code through a PR.","operate"],
+["How do you protect the supply chain?","Actions pinned to commit SHAs (GitHub enforces it), exact npm versions from the lock file, dependency review on every PR, Dependabot with a 7-day cooldown, and secret scanning with push protection.",""],
+["What does it cost?","About $0.50 a month for the hosted zone and $0.85 a year for the domain. S3, CloudFront, alarms and logs cost cents or nothing at this traffic. WAF costs about $7 a month, so it is on only for tests.",""],
+["What would you add at a larger company?","Separate AWS accounts for dev and prod, required reviewers (CODEOWNERS), a preview environment per PR, and gradual rollouts (CloudFront continuous deployment) that roll back on alarms.",""]
+];
+
+const STAGES=[[0,"Account safety","p"],[1,"App","p"],[2,"CI","p"],[3,"Repo rules","p"],[4,"Remote state","p"],[5,"Site","p"],[6,"Domain and TLS","p"],[7,"Keyless login","w"],[8,"Infra pipeline","w"],[9,"Build once","w"],[10,"Deploy","w"],[11,"Operate","w"],[12,"Drills","n"],[13,"Upkeep","w"]];
+
+const W=170,H=66,G=34,T=40,L=24,RH=124,VW=1034;
+const X=c=>L+c*(W+G),Y=r=>T+r*RH;
+const BY={};NODES.forEach(n=>{BY[n.id]=n});
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let fi=0,si=0,sel=null,timer=null,drawn=false,tt=null;
+
+function route(a,b,o){
+ const A=BY[a],B=BY[b],ax=X(A.c),ay=Y(A.r),bx=X(B.c),by=Y(B.r);
+ const acx=ax+W/2+o,bcx=bx+W/2+o,acy=ay+H/2+o,bcy=by+H/2+o,dr=B.r-A.r,dc=B.c-A.c;
+ if(!dr){
+  if(Math.abs(dc)===1)return dc>0?[[ax+W,acy],[bx,acy]]:[[ax,acy],[bx+W,acy]];
+  const gy=ay+H+22+o;return [[acx,ay+H],[acx,gy],[bcx,gy],[bcx,by+H]];
+ }
+ if(!dc){
+  if(Math.abs(dr)===1)return dr>0?[[acx,ay+H],[acx,by]]:[[acx,ay],[acx,by+H]];
+  const lf=A.c===4,gx=(lf?ax-G/2:ax+W+G/2)+o,sx=lf?ax:ax+W;
+  return [[sx,acy],[gx,acy],[gx,bcy],[sx,bcy]];
+ }
+ if(Math.abs(dr)===1){
+  const gy=(dr>0?ay+H+22:ay-36)+o;
+  return [[acx,dr>0?ay+H:ay],[acx,gy],[bcx,gy],[bcx,dr>0?by:by+H]];
+ }
+ const gx=(dc>0?ax+W+G/2:ax-G/2)+o,gy=(dr>0?by-36:by+H+22)+o;
+ return [[dc>0?ax+W:ax,acy],[gx,acy],[gx,gy],[bcx,gy],[bcx,dr>0?by:by+H]];
+}
+function mid(p){let b=-1,m=null;for(let i=1;i<p.length;i++){const u=p[i-1],v=p[i],d=Math.abs(v[0]-u[0])+Math.abs(v[1]-u[1]);if(d>b){b=d;m=[(u[0]+v[0])/2,(u[1]+v[1])/2,u[1]===v[1]]}}return m}
+function plen(p){let s=0;for(let i=1;i<p.length;i++)s+=Math.abs(p[i][0]-p[i-1][0])+Math.abs(p[i][1]-p[i-1][1]);return s}
+function badge(i,x,y,c){return `<g class="bd${c}"><circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y+4.2}" text-anchor="middle">${i+1}</text></g>`}
+function pill(t,m){
+ const w=t.length*7.3+20,h=24;let x,y;
+ if(m[2]){x=m[0]-w/2;y=m[1]-38;if(y<2)y=m[1]+14}else{x=m[0]+16;y=m[1]-h/2;if(x+w>VW-4)x=m[0]-16-w}
+ x=Math.max(4,Math.min(VW-4-w,x));
+ return `<g class="pill"><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="12"/><text x="${(x+w/2).toFixed(1)}" y="${(y+16.5).toFixed(1)}" text-anchor="middle">${esc(t)}</text></g>`;
+}
+function chip(p,l){const v=p+":"+l;return `<button class="f" type="button" data-c="${esc(v)}" title="Copy ${esc(v)}"><code>${esc(v)}</code></button>`}
+function target(s){return s.n||s.b}
+function card(id){
+ const n=BY[id],st=n.f.map(f=>f[3]),ok=st.filter(s=>s<=6).length;
+ const b=!st.length?null:ok===st.length?["ok","Proven"]:ok?["pt","Partly proven"]:["wr","Written, not run yet"];
+ return `<h3>${esc(n.t)}${b?` <span class="badge ${b[0]}">${b[1]}</span>`:""}</h3><p class="sub">${esc(n.s)}</p><p>${esc(n.w)}</p><p><b>Why:</b> ${esc(n.y)}</p>${n.x?`<p><b>Watch out:</b> ${esc(n.x)}</p>`:""}${n.f.length?`<ul class="files">${n.f.map(f=>`<li>${chip(f[0],f[1])}<span>${esc(f[2])}</span><span class="stg">stage ${f[3]}</span></li>`).join("")}</ul>`:""}${n.d?`<p class="dec">Decisions: ${esc(n.d)}, in DECISIONS.md</p>`:""}`;
+}
+
+$("#svg").innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>`+
+ `<g class="lanes">${LANES.map((t,r)=>`<rect x="6" y="${Y(r)-24}" width="${VW-12}" height="${H+34}" rx="12"/><text x="${L}" y="${Y(r)-8}">${esc(t)}</text>`).join("")}</g><g id="eg"></g>`+
+ `<g id="ng">${NODES.map(n=>{const x=X(n.c),y=Y(n.r);return `<g class="nd" id="n-${n.id}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t+": "+n.s)}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="10"/><text class="nt" x="${x+12}" y="${y+28}">${esc(n.t)}</text><text class="ns" x="${x+12}" y="${y+49}">${esc(n.s)}</text></g>`}).join("")}</g><g id="og"></g>`;
+
+$("#flows").innerHTML=FLOWS.map(f=>`<button type="button" data-f="${f.id}" aria-pressed="false">${esc(f.name)}</button>`).join("");
+
+function draw(){
+ const F=FLOWS[fi],S=F.steps,s=S[si];
+ if(!sel)sel=target(s);
+ document.querySelectorAll("#flows button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===fi)));
+ $("#ft").textContent=F.title;$("#fs").textContent=F.sum;
+ const on=new Set(),cur=new Set(s.a?[s.a,s.b]:[s.n]);
+ S.forEach(t=>{if(t.a){on.add(t.a);on.add(t.b)}else on.add(t.n)});
+ NODES.forEach(n=>{const g=document.getElementById("n-"+n.id);g.classList.toggle("on",on.has(n.id));g.classList.toggle("off",!on.has(n.id));g.classList.toggle("cur",cur.has(n.id));g.classList.toggle("sel",n.id===sel)});
+ let e="",o="",lab="";
+ S.forEach((t,i)=>{
+  const c=i===si?" cur":"";
+  if(t.a){
+   const p=route(t.a,t.b,t.o??[-5,5,0][i%3]),d="M"+p.map(q=>q.join(" ")).join(" L");
+   e+=`<path class="e${c}" d="${d}" marker-end="url(#${c?"ah":"am"})"/>`;
+   const m=mid(p);
+   if(c){
+    if(!reduce)o+=`<circle class="dot" r="5"><animateMotion dur="${Math.max(.8,plen(p)/280).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    lab=pill(t.l,m);
+   }
+   o+=badge(i,m[0],m[1],c);
+  }else{const n=BY[t.n];o+=badge(i,X(n.c)+W-2,Y(n.r)+2,c)}
+ });
+ $("#eg").innerHTML=e;$("#og").innerHTML=o+lab;
+ $("#steps").innerHTML=S.map((t,i)=>`<li class="${i===si?"cur":""}"><button class="sb" type="button" data-i="${i}"${i===si?' aria-current="step"':""}><span class="n">${i+1}</span><span><b>${esc(t.l)}</b>${esc(t.t)}</span></button><div class="refs">${t.f.map(r=>chip(r[0],r[1])).join("")}</div></li>`).join("");
+ $("#pos").textContent=`Step ${si+1} of ${S.length}`;
+ $("#prev").disabled=si===0;$("#next").disabled=si===S.length-1;
+ $("#card").innerHTML=card(sel);
+ drawn=true;
+}
+function go(i){const S=FLOWS[fi].steps;si=Math.max(0,Math.min(S.length-1,i));sel=target(S[si]);draw()}
+function stop(){if(timer){clearInterval(timer);timer=null}$("#play").textContent="Play";$("#play").setAttribute("aria-pressed","false")}
+function play(){
+ if(timer){stop();return}
+ if(si===FLOWS[fi].steps.length-1)go(0);
+ timer=setInterval(()=>{if(si>=FLOWS[fi].steps.length-1){stop();return}go(si+1)},2400);
+ $("#play").textContent="Pause";$("#play").setAttribute("aria-pressed","true");
+}
+function setFlow(id){const i=FLOWS.findIndex(f=>f.id===id);if(i<0)return false;stop();fi=i;si=0;sel=target(FLOWS[i].steps[0]);draw();return true}
+function fromHash(){let h="";try{h=decodeURIComponent(location.hash.slice(1))}catch(_){}if(drawn&&FLOWS[fi].id===h)return;if(!setFlow(h)&&!drawn)setFlow(FLOWS[0].id)}
+function pick(id){setFlow(id);try{if(location.hash.slice(1)!==id)location.hash=id}catch(_){}}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1800)}
+function selectNode(id){stop();sel=id;draw();$("#card").scrollIntoView({behavior:reduce?"auto":"smooth",block:"nearest"})}
+
+const ROWS=NODES.flatMap(n=>n.f.map(f=>({p:f[0],l:f[1],j:f[2],s:f[3],id:n.id,t:n.t}))).sort((a,b)=>a.p.localeCompare(b.p)||a.l-b.l);
+function rows(){
+ const q=$("#q").value.trim().toLowerCase();
+ const r=ROWS.filter(x=>!q||`${x.p} ${x.j} ${x.t} stage ${x.s}`.toLowerCase().includes(q));
+ $("#rows").innerHTML=r.length?r.map(x=>`<tr><td>${chip(x.p,x.l)}</td><td>${esc(x.j)}</td><td><button class="lk" type="button" data-n="${x.id}">${esc(x.t)}</button></td><td>${x.s}</td></tr>`).join(""):`<tr><td colspan="4">Nothing matches “${esc(q)}”.</td></tr>`;
+ $("#cnt").textContent=`${r.length} of ${ROWS.length}`;
+}
+
+$("#qas").innerHTML=QA.map(q=>`<details><summary>${esc(q[0])}</summary><p>${esc(q[1])}</p>${q[2]?`<button class="lk" type="button" data-f="${q[2]}">Show this flow on the map</button>`:""}</details>`).join("");
+$("#strip").innerHTML=STAGES.map(s=>`<li class="s-${s[2]}"><span class="sn">${s[0]}</span><span class="sl">${esc(s[1])}</span></li>`).join("");
+
+$("#flows").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(b)pick(b.dataset.f)});
+$("#prev").addEventListener("click",()=>{stop();go(si-1)});
+$("#next").addEventListener("click",()=>{stop();go(si+1)});
+$("#play").addEventListener("click",play);
+$("#steps").addEventListener("click",e=>{const b=e.target.closest(".sb");if(b){stop();go(+b.dataset.i)}});
+$("#ng").addEventListener("click",e=>{const g=e.target.closest(".nd");if(g)selectNode(g.dataset.id)});
+$("#ng").addEventListener("keydown",e=>{const g=e.target.closest(".nd");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();selectNode(g.dataset.id)}});
+$("#flowarea").addEventListener("keydown",e=>{if(e.target.closest("input,textarea"))return;if(e.key==="ArrowRight"){e.preventDefault();stop();go(si+1)}else if(e.key==="ArrowLeft"){e.preventDefault();stop();go(si-1)}});
+$("#rows").addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(!b)return;stop();sel=b.dataset.n;draw();$("#flowarea").scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"})});
+$("#qas").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;pick(b.dataset.f);$("#flowarea").scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"})});
+$("#q").addEventListener("input",rows);
+document.addEventListener("click",e=>{
+ const b=e.target.closest(".f");if(!b)return;
+ const v=b.dataset.c,fail=()=>toast("Copy was blocked. Select the text instead.");
+ try{navigator.clipboard.writeText(v).then(()=>toast("Copied "+v),fail)}catch(_){fail()}
+});
+window.addEventListener("hashchange",fromHash);
+
+rows();
+fromHash();
+}
+</script>
+</body>
+</html>
